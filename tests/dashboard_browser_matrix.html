@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dashboard browser matrix</title>
+<body>
+<script>
+const expected=[360,1450],results=new Map();
+window.addEventListener('message',event=>{
+  if(![...document.querySelectorAll('iframe')].some(f=>f.contentWindow===event.source))return;
+  results.set(event.data.width,event.data.result);
+  if(expected.every(w=>results.has(w))){
+    const messages=expected.map(w=>results.get(w));
+    document.body.textContent=messages.every(m=>m.startsWith('DASHBOARD_BROWSER_OK'))?
+      'DASHBOARD_MATRIX_OK '+messages.join('; '):'FAIL '+messages.join('; ');
+  }
+});
+for(const width of expected){
+  const frame=document.createElement('iframe');
+  frame.style.cssText='border:0;width:'+width+'px;height:900px';
+  frame.src='dashboard_browser.html';document.body.append(frame);
+}
+</script>

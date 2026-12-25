@@ -28,7 +28,7 @@ EXPECTED = {"title": "SAJ Energy", "views": [{
 
 
 def digest(source):
-    return hashlib.sha256(source.strip().encode()).hexdigest()
+    return hashlib.sha256(source.replace('\r\n', '\n').strip().encode()).hexdigest()
 
 
 def read_regular(path):
@@ -93,7 +93,7 @@ def atomic_write(path, content):
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(tmp, info.st_mode & 0o7777)
-        if os.geteuid() == 0:
+        if hasattr(os, 'geteuid') and os.geteuid() == 0:
             os.chown(tmp, info.st_uid, info.st_gid)
         os.replace(tmp, path)
     finally:

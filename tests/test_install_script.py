@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -12,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "scripts" / "install.sh"
 
 
+@unittest.skipUnless(os.name == 'posix' and shutil.which('bash'),
+                     'Linux installer requires a POSIX shell; exercised by Linux CI')
 class SingleRepositoryInstallTests(unittest.TestCase):
     def test_install_upgrade_and_preserve_existing_monitor(self):
         with tempfile.TemporaryDirectory(prefix="saj-installer-") as folder:

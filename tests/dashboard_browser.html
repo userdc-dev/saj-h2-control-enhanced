@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAJ dashboard browser regression</title>
+<style>body{margin:0;background:#202124;color:#eee;font:14px Arial}ha-card{display:block}</style>
+<script src="../custom_components/saj_h2_control_enhanced/frontend/saj-tou-dynamic-card.js"></script>
+<body>
+<script>
+// Actual browser DOM/CSS, entirely synthetic HA. Never accesses an inverter.
+const verify=(ok,message)=>{if(!ok)throw Error(message);};
+const card=document.createElement('saj-tou-dynamic-card');
+card.style.display='block'; document.body.append(card);
+const now=Date.now(),states={},calls=[],entry='browser_test';
+const state=(role,value,attributes={})=>states['sensor.test_'+role]={
+  entity_id:'sensor.test_'+role,state:value,attributes:{
+    saj_tou_role:role,saj_tou_entry_id:entry,last_verified_read:new Date().toISOString(),...attributes}};
+for(const role of ['operating_mode','outside_schedule','charge_count','discharge_count',
+                   'charge_schedules','discharge_schedules','sync_status']) state(role,'0');
+Object.assign(states['sensor.test_operating_mode'],{state:'Time-of-use'});
+Object.assign(states['sensor.test_operating_mode'].attributes,{raw_mode_code:1});
+states['sensor.test_outside_schedule'].attributes.raw_fallback_code=1;
+for(const role of ['charge_count','discharge_count'])states['sensor.test_'+role].attributes.slot_enable_mask=0;
+for(const role of ['charge_schedules','discharge_schedules'])states['sensor.test_'+role].attributes.schedules=[];
+state('editable_forecast','24',{
+  today:24,remaining_today:10,tomorrow:25,week:175,
+  daily:[{date:new Date().toLocaleDateString('en-CA'),kwh:24}],
+  hourly_today:Array.from({length:24},(_,h)=>({hour:String(h).padStart(2,'0')+':00',kwh:h>=7&&h<19?2:0,cloud:10})),
+  settings:{configured:true,groups:[{count:10,watts:400,azimuth:0,tilt:25}],efficiency:87,ac_limit_kw:10},
+  learning:{clear_sky_hours:45,status:'Calibrating'}
+});
+let conflict=false,confirmations=0;
+window.confirm=()=>{confirmations++;return false;};
+card._hass={states,config:{time_zone:'Australia/Adelaide',currency:'AUD'},callWS:async request=>{
+  calls.push(request);
+  if(request.type==='call_service'){
+    verify(request.service==='plan_schedules','unexpected write service: '+request.service);
+    if(conflict)throw Error('Overlapping schedules on the same weekday are blocked');
+    return {response:{status:'SCHEDULE_PLAN_ONLY',write_sent:false,register_writes_required:6}};
+  }
+  return {};
+}};
+card._historyData={solar:[{t:now-3600000,y:1000},{t:now,y:2000}]};
+card._historyFetchedAt=now;
+card._forecastHistoryData=[];card._forecastHistoryFetchedAt=now;
+card._forecastHistoryDate=new Date().toLocaleDateString('en-CA');
+const root=card.shadowRoot;
+const nav=label=>[...root.querySelectorAll('.sajNav button')].find(b=>b.textContent===label).click();
+const button=label=>[...root.querySelectorAll('button')].find(b=>b.textContent===label);
+const tick=()=>new Promise(resolve=>setTimeout(resolve,120));
+(async()=>{
+  card.render();
+  for(const label of ['Energy','Control','Costs & savings','Solar forecast']){
+    nav(label);await tick();
+    verify(!root.textContent.includes('Configuration error'),label+' render failed');
+    verify(root.querySelector('.sajNav [aria-current="page"]').textContent===label,'active navigation');
+    verify(document.documentElement.scrollWidth<=innerWidth+2,label+' overflows viewport');
+  }
+  const plot=root.querySelector('.forecastSvg');
+  verify(plot&&plot.getBoundingClientRect().height>=240,'mobile forecast chart collapsed');
+  const box=plot.getBoundingClientRect(),vb=plot.viewBox.baseVal;
+  verify(vb.height>=240&&box.height>=240,'resize observer collapsed the plot');
+  nav('Control');
+  button('+ Add charge').click();button('+ Add charge').click();
+  button('+ Add discharge').click();
+  const draft=card._drafts.get(entry);
+  verify(draft.charge.length===2&&draft.discharge.length===1,'multiple direction slots');
+  verify(new Set(draft.charge.map(r=>r.slotNumber)).size===2,'duplicate allocated slots');
+  const percent=root.querySelector('.powerPercentInput');
+  percent.value='70';percent.dispatchEvent(new Event('change'));
+  verify(draft.charge[0].percent===70,'exact power edit');
+  const firstDay=root.querySelector('.days input');
+  firstDay.checked=false;firstDay.dispatchEvent(new Event('change'));
+  verify(!draft.charge[0].days.includes('Mon'),'weekday edit');
+  nav('Energy');nav('Control');
+  verify(card._drafts.get(entry)===draft&&draft.changed,'navigation lost draft');
+  draft.charge[0].days=['Mon'];
+  conflict=true;await card._saveSchedules({id:entry,entities:Object.fromEntries(
+    Object.values(states).map(s=>[s.attributes.saj_tou_role,s]))});
+  verify(root.textContent.includes('Validation blocked'),'conflict error missing');
+  verify(confirmations===0,'conflicting plan offered live confirmation');
+  conflict=false;
+  await card._saveSchedules({id:entry,entities:Object.fromEntries(
+    Object.values(states).map(s=>[s.attributes.saj_tou_role,s]))});
+  verify(confirmations===1,'single Save confirmation missing');
+  verify(calls.filter(c=>c.type==='call_service').every(c=>c.service==='plan_schedules'),
+    'cancelled Save sent a write');
+  verify(card._drafts.get(entry)===draft,'cancelled Save lost draft');
+  window.confirm=()=>true; // Discard only our synthetic local draft.
+  button('↶ Reload from inverter').click();
+  verify(!card._drafts.get(entry).changed,'reload did not discard local draft');
+  verify(!root.textContent.includes('Validation blocked'),'reload retained a stale validation error');
+  document.body.textContent='DASHBOARD_BROWSER_OK '+innerWidth+'px; all tabs, chart height, slots, power, weekdays, drafts, conflict and cancellation';
+  parent.postMessage({width:innerWidth,result:document.body.textContent},'*');
+})().catch(error=>{
+  document.body.textContent='FAIL '+error+' '+error.stack;
+  parent.postMessage({width:innerWidth,result:document.body.textContent},'*');
+});
+</script>

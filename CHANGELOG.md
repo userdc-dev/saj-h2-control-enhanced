@@ -1,5 +1,8 @@
 ## v0.5.31 — Service selector and TOU conflict safety fix
 
+- Field verification follow-up: keep the mobile forecast graph at a readable height; clear obsolete schedule errors when discarding drafts; correct the TOU pause/restore validation message.
+- Normalize schedule transport failures into actionable manual-review errors, log interrupted/cancelled write attempts without retries or restoration, and reject malformed weekday data cleanly.
+- Add real-browser all-tab/editor regressions at 360/1450 px, additional simulated transaction failures, Linux/Windows CI and LF packaging rules. Full hardware write verification remains approval-gated.
 - Correct both VPP duration selectors to use string-valued YAML options, matching Home Assistant's service selector schema. Backend duration validation still accepts only 5, 10 or 60 minutes.
 - Reject overlapping charge and discharge periods on a shared weekday before any schedule writes or temporary mode switch; adjacent windows and different weekdays remain supported.
 - Preserve existing dashboard design, all graph series, legacy dashboard retirement, sensors, forecast learning, and async watchdog fixes. No new inverter commands or live VPP activation.

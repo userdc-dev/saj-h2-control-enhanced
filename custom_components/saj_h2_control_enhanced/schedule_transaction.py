@@ -5,15 +5,14 @@ add, or disable individual slots. This backend is explicit-action only; no
 polling, auto-apply, background write, or auto-rollback.
 
 SAFETY:
-* Editing is allowed ONLY in Self-consumption mode (0), outside TOU (1).
+* Editing accepts modes 0/1; mode 1 is paused before any schedule word.
 * Full double read before planning, exact frontend baseline for BOTH groups.
 * Only differing slot words written; slot enable masks updated LAST.
 * Function 06 single-register writes, verification after each write.
 * On ambiguous ACK, mismatch, lost connection, or app/VPP conflict: STOP.
   Partial states are possible; the user must inspect elekeeper before retry.
-* Sat and Sun individually are NOT yet verified on this inverter. The paired
-  Sat+Sun mask 96 is supported for previews and may be enabled with a
-  separate weekend-verified opt-in in the future, but not live yet.
+* Weekend bits are inferred from the confirmed paired Sat+Sun mask 96;
+  individual weekend selection still requires physical verification.
 """
 from __future__ import annotations
 
@@ -51,12 +50,14 @@ def clock(value):
 
 
 def parse_days(days):
-    if type(days) is not list or not days or len(days) != len(set(days)):
+    if type(days) is not list or not days:
         raise ScheduleTransactionError("Choose unique weekdays for each slot")
     if any(type(x) is not str or x not in BITS for x in days):
         raise ScheduleTransactionError(
             "Invalid weekday. Choose Monday–Sunday"
         )
+    if len(days) != len(set(days)):
+        raise ScheduleTransactionError("Choose unique weekdays for each slot")
     return sum(BITS[x] for x in days)
 
 
@@ -368,12 +369,26 @@ async def execute_plan(
                 "Modbus readback. Check elekeeper cloud display for lag."
             ),
         }
-    except Exception:
+    except asyncio.CancelledError:
+        if attempted:
+            _LOGGER.warning(
+                "TOU schedule operation cancelled, attempted writes %s. "
+                "Mode may be Self-consumption and schedules partly edited. "
+                "Manual elekeeper review required; no auto retry", attempted)
+        raise
+    except Exception as exc:
         if attempted:
             _LOGGER.exception(
                 "TOU schedule operation interrupted, attempted writes %s. "
                 "Mode may be Self-consumption and schedules partly edited. "
                 "Manual elekeeper review required; no auto retry",attempted)
-        raise
+        if isinstance(exc, ScheduleTransactionError):
+            raise
+        if attempted:
+            raise ScheduleTransactionError(
+                "Schedule transaction interrupted; state uncertain, do not retry; "
+                "inspect elekeeper. " + str(exc)) from exc
+        raise ScheduleTransactionError(
+            "Schedule read/validation failed before any write: " + str(exc)) from exc
     finally:
         client.close()

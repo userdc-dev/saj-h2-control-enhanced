@@ -63,6 +63,7 @@ class RetireTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before[path])
         for path in (self.index, self.frontend, self.old):
             self.assertEqual((backup / path.relative_to(self.config)).read_bytes(), before[path])
+
         # Invoke the actual replacement function in isolation on every restart/reload.
         import ast
         tree = ast.parse(self.frontend.read_text())
@@ -75,6 +76,13 @@ class RetireTests(unittest.TestCase):
         after = self.files()
         self.assertIsNone(module.retire(self.config))
         self.assertEqual(after, self.files())
+
+    def test_crlf_legacy_function_remains_exactly_recognized(self):
+        source = FIXTURE.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+        self.frontend.write_bytes(source)
+        replacement = module.patch_monitor(self.frontend)
+        self.assertIn(b'Retired by SAJ H2 Control Enhanced', replacement)
+        self.assertEqual(self.frontend.read_bytes(), source)
 
     def test_customized_dashboard_untouched(self):
         self.write(self.old, {"config": {"title": "My custom dashboard"}})
