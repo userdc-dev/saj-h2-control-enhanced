@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Historic Data interaction test</title>
+<script src="../custom_components/saj_h2_control_enhanced/frontend/saj-tou-dynamic-card.js"></script>
+<body>
+<script>
+// Exercise actual SVG layout and event dispatch. No Home Assistant or network.
+const verify = (ok,message)=>{if(!ok)throw Error(message);};
+try {
+  for(const width of [1450,360]){
+    const card=document.createElement("saj-tou-dynamic-card");
+    document.body.append(card);
+    card.style.cssText="display:block;width:"+width+"px";
+    const now=Date.now(),day=86400000;
+    card._historyFetchedAt=now;
+    card._historyData={solar:Array.from({length:1441},(_,i)=>({t:now-day+i*60000,y:i}))};
+    const root=card.shadowRoot;
+    const style=document.createElement("style");
+    style.textContent=".historySvg{display:block;width:100%;height:340px}.historyRail{position:relative;height:28px}";
+    root.append(style,card._historyChart());
+    const svg=root.querySelector("svg"), [plus,minus,reset]=root.querySelectorAll("button");
+    // Synthetic pointers have no OS capture. Leave SVG transforms and hit coordinates real.
+    svg.setPointerCapture=()=>{};
+    const fire=(type,f,id=1,touch=false)=>{
+      const pt=new DOMPoint(63+875*f,130).matrixTransform(svg.getScreenCTM());
+      const init={clientX:pt.x,clientY:pt.y,pointerId:id,pointerType:touch?"touch":"mouse"};
+      svg.dispatchEvent(type==="wheel"?new WheelEvent(type,{...init,ctrlKey:true,deltaY:-100}):
+        new PointerEvent(type,init));
+    };
+    const check=(a,b)=>{
+      const left=(Number(svg.dataset.viewStart)-now+day)/day;
+      const right=(Number(svg.dataset.viewEnd)-now+day)/day;
+      verify(Math.abs(left-a)<.006&&Math.abs(right-b)<.006,
+        width+"px expected "+[a,b]+" saw "+[left,right]);
+    };
+    fire("pointerdown",.9);fire("pointerup",.9);fire("pointerleave",.97);
+    plus.click();check(.3,.3+2/3);minus.click();check(0,1);
+    fire("pointerdown",.15);fire("pointermove",.35);fire("pointerup",.35);
+    check(.15,.35);
+    const windowHandle=root.querySelector(".historyWindow");
+    windowHandle.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}));
+    check(.17,.37);
+    reset.click();fire("wheel",.12);check(.12*2/7,.12*2/7+5/7);
+    reset.click();
+    fire("pointerdown",.55,1,true);fire("pointerdown",.75,2,true);
+    fire("pointermove",.45,1,true);fire("pointermove",.85,2,true);
+    check(.325,.825);
+    card.remove();
+  }
+  document.body.textContent="HISTORY_BROWSER_OK";
+} catch(error) {
+  document.body.textContent=String(error)+" "+error.stack;
+}
+</script>

@@ -371,6 +371,24 @@ const CSS = [
   ".historyToggle input{margin:0}.historyDot{font-size:15px}",
   "@media(max-width:650px){.liveHistory{padding:12px}.historyToggle{padding:6px 8px}.liveHistory .historyLegend{gap:6px}}",
   ".historySvg{touch-action:pan-y;cursor:crosshair;outline-offset:3px}",
+  ".liveHistory .historySvg{height:clamp(250px,30vw,390px);user-select:none;-webkit-user-select:none}",
+  ".historyRail{position:relative;margin:4px 38px 12px;height:28px;cursor:pointer;touch-action:pan-y;user-select:none;--accent:var(--primary-color,#03a9f4)}",
+  ".historyRail:before{content:'';position:absolute;inset:10px 0;background:var(--divider-color,#555);border-radius:6px}",
+  ".historyBand{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}",
+  ".historyWindow{position:absolute;inset:2px 0;min-width:22px;border-radius:12px;background:color-mix(in srgb,var(--accent) 28%,transparent);cursor:grab}",
+  ".historyWindow:active{cursor:grabbing}",
+  ".historyStart,.historyEnd{position:absolute;width:24px;height:32px;cursor:ew-resize;z-index:1;display:grid;place-items:center}",
+  ".historyStart{left:-12px}.historyEnd{right:-12px}",
+  ".historyStart:before,.historyEnd:before{content:'';width:11px;height:22px;border-radius:6px;background:var(--accent);box-shadow:0 0 0 1px var(--card-background-color,#202124)}",
+  ".narrow .historyWindow{left:-11px;right:-11px}.narrow .historyStart{left:-35px}.narrow .historyEnd{right:-35px}",
+  ".historyRail [role=slider]:focus-visible{outline:2px solid var(--accent)}",
+  ".historyAnchor{min-height:16px;font-size:12px;color:var(--primary-color,#03a9f4);font-variant-numeric:tabular-nums}",
+  ".liveHistory .historyZoomHint{margin:5px 0 6px;font-size:12px}",
+  ".liveHistory .historyLegend{margin:8px 0;justify-content:center}",
+  ".liveHistory .historyToggle{border:0;padding:4px;gap:6px}",
+  ".liveHistory .historyToggle input{position:absolute;opacity:0;width:1px;height:1px}",
+  ".historyToggle:focus-within{outline:2px solid var(--primary-color,#03a9f4)}",
+  ".historyToggle:has(input:not(:checked)){opacity:.55;text-decoration:line-through}",
   ".historyTooltip{display:flex;flex-wrap:wrap;gap:7px 17px;align-items:center;padding:10px 12px;margin-top:6px;border:1px solid var(--divider-color,#45484c);border-radius:9px;background:var(--secondary-background-color,rgba(128,128,128,.06));font-size:12px;min-height:44px}",
   ".historyTooltip strong{font-size:13px;margin-right:3px}",
   ".historyTooltip .historyValue{white-space:nowrap;font-variant-numeric:tabular-nums}",
@@ -496,6 +514,74 @@ function cloneDraft(group) {
     changed:false
   };
 }
+// The shaded window represents the visible part of the fetched history.
+// Keep its three hit targets separate even at the 30-second zoom limit.
+function historyNavigator(fullStart,fullEnd,minSpan,getView,change){
+  const rail=el("div","historyRail");
+  const band=el("div","historyBand");
+  const full=fullEnd-fullStart;
+  const parts=["Start","Window","End"];
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const move=(part,{start,end},delta)=>{
+    if(part==="Start")change(clamp(start+delta,fullStart,end-minSpan),end);
+    else if(part==="End")change(start,clamp(end+delta,start+minSpan,fullEnd));
+    else change(start+delta,end+delta);
+  };
+  let drag;
+  const knobs=parts.map(part=>{
+    const knob=el("div","history"+part);
+    knob.tabIndex=0;
+    knob.setAttribute("role","slider");
+    knob.setAttribute("aria-label",part==="Window"?"Pan visible time range":part+" of visible time range");
+    knob.addEventListener("pointerdown",e=>{
+      if(drag||e.button!==0)return;
+      e.stopPropagation();
+      knob.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,x:e.clientX,view:getView(),width:rail.getBoundingClientRect().width};
+    });
+    knob.addEventListener("pointermove",e=>{
+      if(drag&&drag.id===e.pointerId&&drag.width>0)
+        move(part,drag.view,full*(e.clientX-drag.x)/drag.width);
+    });
+    knob.addEventListener("lostpointercapture",()=>{drag=null;});
+    knob.addEventListener("keydown",e=>{
+      const view=getView(),step=(view.end-view.start)/10;
+      const delta={ArrowLeft:-step,ArrowRight:step,Home:-full,End:full}[e.key];
+      if(!Number.isFinite(delta))return;
+      e.preventDefault();
+      move(part,view,delta);
+    });
+    band.append(knob);
+    return knob;
+  });
+  rail.append(band);
+  rail.addEventListener("pointerdown",e=>{
+    if(e.button!==0||drag)return;
+    const box=rail.getBoundingClientRect(),{start,end}=getView();
+    const t=fullStart+full*(e.clientX-box.left)/box.width;
+    move("Window",{start,end},t-(start+end)/2);
+  });
+  const update=()=>{
+    const {start,end}=getView(),span=end-start;
+    rail.hidden=span>=full-1;
+    band.style.left=((start-fullStart)/full*100)+"%";
+    band.style.right=((fullEnd-end)/full*100)+"%";
+    // For tiny windows, put the handles outside the window.
+    band.className="historyBand"+(span/full<.16?" narrow":"");
+    const time=t=>new Date(t).toLocaleString();
+    const bounds=[[fullStart,start,end-minSpan],[fullStart,start,fullEnd-span],
+      [start+minSpan,end,fullEnd]];
+    knobs.forEach((knob,i)=>{
+      const [min,value,max]=bounds[i];
+      knob.setAttribute("aria-valuemin",String(min));
+      knob.setAttribute("aria-valuemax",String(max));
+      knob.setAttribute("aria-valuenow",String(value));
+      knob.setAttribute("aria-valuetext",i===1?time(start)+" – "+time(end):time(value));
+    });
+  };
+  return {rail,update};
+}
+
 class SajTOUDynamicCard extends HTMLElement {
   constructor() {
     super();
@@ -554,6 +640,7 @@ class SajTOUDynamicCard extends HTMLElement {
     this._historyError = "";
     this._historyHours = 24;
     this._historyViewport = null;
+    this._historyAnchor = null;
     this._historyCursorEpoch = null;
     this._historyVisible = {solar:true,home:true,battery:true,grid:true};
     this._historySignature = "";
@@ -1841,6 +1928,7 @@ class SajTOUDynamicCard extends HTMLElement {
       this._historyHours=Number(select.value);
       this._historyViewport=null;
       this._historyCursorEpoch=null;
+      this._historyAnchor=null;
       this._historyData=null;
       this._historySignature="";
       const old=this.shadowRoot.querySelector(".liveHistory");
@@ -1865,9 +1953,9 @@ class SajTOUDynamicCard extends HTMLElement {
       dot.style.color=colors[key];
       add(holder,checkbox,dot,el("span",null,label));legend.append(holder);
     }
-    add(panel,legend);
     const history=this._historyData;
     if(!history){
+      add(panel,legend);
       add(panel,el("p","muted",this._historyError||
         "Loading Home Assistant recorded history…"));
       if(!this._historyPending)this._loadHistory();
@@ -1881,64 +1969,267 @@ class SajTOUDynamicCard extends HTMLElement {
       gridImport:history.gridImport||[],
       gridExport:history.gridExport||[]
     };
-    const displayed=activeKeys.flatMap(k=>k==="grid"?
-      [...series.gridImport,...series.gridExport.map(p=>({t:p.t,y:-p.y}))]:
-      series[k]);
-    if(!displayed.length){
-      add(panel,el("p","muted",
-        "No recorded measurements for the selected period. Check Home Assistant Recorder or select a longer interval."));
+    if(!activeKeys.some(k=>k==="grid"?series.gridImport.length||series.gridExport.length:series[k].length)){
+      add(panel,legend,el("p","muted",activeKeys.length?
+        "No recorded measurements for this period. Try a longer range.":"Select a series to display."));
       return panel;
     }
-    // The dropdown determines the fetched Recorder range. Zoom only changes
-    // the visible slice; it never invents measurements or edits inverter state.
-    const fullEnd=Date.now(),fullStart=fullEnd-this._historyHours*3600000;
-    const fullSpan=fullEnd-fullStart,minimumSpan=30000;
-    let now=fullEnd,start=fullStart;
-    const prior=this._historyViewport;
-    if(prior&&Number.isFinite(prior.start)&&Number.isFinite(prior.end)&&
-       prior.end>prior.start){
-      const span=Math.max(minimumSpan,Math.min(fullSpan,prior.end-prior.start));
-      now=Math.min(fullEnd,Math.max(fullStart+span,prior.end));
-      start=Math.max(fullStart,now-span);
-    }
-    const viewingZoomed=now-start<fullSpan-1000;
-    const zoomAt=(factor,anchor)=>{
-      const span=now-start;
-      const desired=Math.max(minimumSpan,Math.min(fullSpan,span*factor));
-      if(Math.abs(desired-span)<1)return;
-      const fraction=Math.max(0,Math.min(1,(anchor-start)/span));
-      let newStart=anchor-fraction*desired;
-      newStart=Math.max(fullStart,Math.min(fullEnd-desired,newStart));
-      this._historyViewport=desired>=fullSpan-1000?null:
-        {start:newStart,end:newStart+desired};
-      this._historyCursorEpoch=anchor;
-      const old=this.shadowRoot?.querySelector(".liveHistory");
-      if(old)old.replaceWith(this._historyChart());
+    // Use one fixed time domain per Recorder response. Do not let redraws
+    // move the time under the pointer or interrupt an active capture.
+    const fullEnd=this._historyFetchedAt||Date.now(),fullSpan=this._historyHours*3600000;
+    const fullStart=fullEnd-fullSpan,minimumSpan=30000;
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("class","historySvg");
+    svg.setAttribute("tabindex","0");
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label","Power history in kW. Drag to zoom, use arrows to inspect, plus or minus to zoom and Escape to reset.");
+    const tooltip=el("div","historyTooltip");
+    tooltip.setAttribute("role","status");
+    tooltip.setAttribute("aria-live","off");
+    const hint=el("p","historyZoomHint",
+      "Drag to zoom · Double-click to zoom or reset · Click or tap a time for + / − · Ctrl + scroll or pinch to zoom");
+    const anchorLabel=el("div","historyAnchor");
+    add(title,anchorLabel);
+    let start=fullStart,end=fullEnd,plot,width=960,height=360;
+    const L=63,right=()=>width-22;
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const getView=()=>({start,end});
+    const reset=()=>change(fullStart,fullEnd);
+    const zoomAt=(factor,t)=>{
+      t=clamp(t,start,end);
+      const span=clamp((end-start)*factor,minimumSpan,fullSpan);
+      const next=t-(t-start)/(end-start)*span;
+      change(next,next+span,t);
     };
-    const makeZoomButton=(label,title,factor)=>{
-      const btn=el("button","historyZoomButton",label);
-      btn.type="button";btn.title=title;
-      btn.setAttribute("aria-label",title);
-      btn.disabled=factor===0?!viewingZoomed:
-        factor<1?now-start<=minimumSpan+100:now-start>=fullSpan-1000;
-      btn.addEventListener("click",()=>{
-        if(factor===0){
-          this._historyViewport=null;this._historyCursorEpoch=null;
-          const old=this.shadowRoot?.querySelector(".liveHistory");
-          if(old)old.replaceWith(this._historyChart());
-        }else zoomAt(factor,start+(now-start)/2);
+    const makeButton=(label,name,factor)=>{
+      const button=el("button","historyZoomButton",label);
+      button.type="button";button.title=name;
+      button.setAttribute("aria-label",name);
+      button.addEventListener("click",()=>{
+        if(!factor)reset();
+        else zoomAt(factor,this._historyAnchor??this._historyCursorEpoch??(start+end)/2);
       });
-      return btn;
+      return button;
     };
-    add(rangeControls,
-      makeZoomButton("+","Zoom in on historic graph",1/1.5),
-      makeZoomButton("−","Zoom out on historic graph",1.5),
-      makeZoomButton("Reset","Reset historic graph zoom",0));
-    add(panel,el("p","historyZoomHint",
-      "Hold Ctrl and scroll on the graph to zoom around the mouse; or use + / − / Reset. "+
-      "Zoom automatically rescales the kW axis. Use the range selector for more history."));
-    const values=displayed.filter(p=>p.t>=start&&p.t<=now).map(p=>p.y/1000);
-    const maxRaw=Math.max(0,...values),minRaw=Math.min(0,...values);
+    const plus=makeButton("+","Zoom in on historic graph",1/1.5);
+    const minus=makeButton("−","Zoom out on historic graph",1.5);
+    const restore=makeButton("Reset","Reset historic graph zoom",0);
+    add(rangeControls,plus,minus,restore);
+    const selectTime=t=>{
+      this._historyAnchor=t;
+      anchorLabel.textContent=t==null?"":"Zoom at "+new Date(t).toLocaleString(undefined,
+        {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    };
+    const paint=()=>{
+      svg.replaceChildren();
+      tooltip.replaceChildren();
+      plot=this._drawHistoryPlot(svg,tooltip,{start,now:end,width,height,L,R:right(),
+        activeKeys,series,labels,colors});
+      const t=this._historyCursorEpoch??this._historyAnchor;
+      if(t!=null&&t>=start&&t<=end)plot.showAt(t);
+      plus.disabled=end-start<=minimumSpan+1;
+      minus.disabled=end-start>=fullSpan-1;
+      restore.disabled=minus.disabled&&this._historyAnchor==null;
+      slider.update();
+    };
+    const change=(a,b,anchor=null)=>{
+      const span=clamp(b-a,minimumSpan,fullSpan);
+      start=clamp(a,fullStart,fullEnd-span);
+      end=start+span;
+      this._historyViewport=span>=fullSpan-1?null:{start,end};
+      this._historyCursorEpoch=anchor;
+      selectTime(anchor);
+      paint();
+    };
+    const slider=historyNavigator(fullStart,fullEnd,minimumSpan,getView,change);
+    add(panel,hint,svg,slider.rail,legend,tooltip);
+    const prior=this._historyViewport;
+    if(prior&&prior.end>prior.start){
+      const span=clamp(prior.end-prior.start,minimumSpan,fullSpan);
+      start=clamp(prior.start,fullStart,fullEnd-span);
+      end=start+span;
+    }
+    const anchor=this._historyAnchor;
+    selectTime(anchor!=null&&anchor>=start&&anchor<=end?anchor:null);
+    paint();
+    // Keep text readable on a phone and use the available plot width on a desktop.
+    if(typeof ResizeObserver!=="undefined"){
+      const observer=new ResizeObserver(entries=>{
+        const box=entries[0].contentRect;
+        if(!box.width||!box.height)return;
+        const w=Math.max(260,Math.round(box.width)),h=Math.round(box.height);
+        if(w===width&&h===height)return;
+        width=w;height=h;paint();
+      });
+      observer.observe(svg);
+    }
+    const pointerX=event=>{
+      // An SVG constrained by CSS max-height may have wide letterboxing.
+      // A simple percentage of rect.width is therefore NOT its plot x value.
+      try{
+        const matrix=svg.getScreenCTM?.(),point=svg.createSVGPoint?.();
+        if(matrix&&point&&typeof matrix.inverse==="function"){
+          point.x=event.clientX;point.y=event.clientY??0;
+          const local=point.matrixTransform(matrix.inverse());
+          if(Number.isFinite(local.x))return local.x;
+        }
+      }catch(_err){ /* support partial SVG APIs via geometry fallback */ }
+      const rect=svg.getBoundingClientRect();
+      const scale=Math.min(rect.width/width,rect.height/height);
+      if(!Number.isFinite(scale)||scale<=0)return NaN;
+      const leftPad=(rect.width-width*scale)/2;
+      return (event.clientX-rect.left-leftPad)/scale;
+    };
+    const timeAt=(event,clip=false)=>{
+      const px=pointerX(event);
+      if(!Number.isFinite(px)||(!clip&&(px<L||px>right())))return null;
+      return start+clamp((px-L)/(right()-L),0,1)*(end-start);
+    };
+    const pointers=new Map();
+    let drag=null,pinch=null,lastTap=null;
+    const inspect=t=>{
+      selectTime(t);
+      plot.showAt(t);
+      restore.disabled=false;
+    };
+    const toggle=t=>{
+      if(this._historyViewport){reset();return;}
+      const span=fullSpan*.3;
+      change(t-span/2,t+span/2,t);
+    };
+    const hide=()=>{
+      if(this._historyAnchor!=null)plot.showAt(this._historyAnchor);
+      else plot.hide();
+    };
+    svg.addEventListener("pointerdown",e=>{
+      if(e.button>0||pointers.size>=2)return;
+      const t=timeAt(e);
+      if(t===null)return;
+      svg.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId,pointerX(e));
+      if(pointers.size===2){
+        const [a,b]=pointers.values();
+        drag=lastTap=null;
+        plot.selection.setAttribute("visibility","hidden");
+        pinch={distance:Math.max(1,Math.abs(a-b)),span:end-start,
+          time:start+((a+b)/2-L)/(right()-L)*(end-start)};
+        return;
+      }
+      drag={id:e.pointerId,t,x:e.clientX,origin:pointerX(e),start,end,touch:e.pointerType==="touch"};
+      inspect(t);
+    });
+    const panTouch=e=>{
+      const dx=(pointerX(e)-drag.origin)/(right()-L)*(drag.end-drag.start);
+      change(drag.start-dx,drag.end-dx);
+    };
+    svg.addEventListener("pointermove",e=>{
+      if(pointers.has(e.pointerId))pointers.set(e.pointerId,pointerX(e));
+      if(pinch){
+        const [a,b]=pointers.values();
+        const span=clamp(pinch.span*pinch.distance/Math.max(1,Math.abs(a-b)),minimumSpan,fullSpan);
+        const left=pinch.time-((a+b)/2-L)/(right()-L)*span;
+        change(left,left+span);
+        return;
+      }
+      if(drag){
+        if(e.pointerId!==drag.id||(Math.abs(e.clientX-drag.x)<8&&!drag.moved))return;
+        drag.moved=true;
+        if(drag.touch&&drag.end-drag.start<fullSpan){panTouch(e);return;}
+        const t=timeAt(e,true);
+        if(drag.touch){inspect(t);return;}
+        const x1=plot.x(drag.t),x2=plot.x(t);
+        plot.selection.setAttribute("x",Math.min(x1,x2));
+        plot.selection.setAttribute("width",Math.abs(x2-x1));
+        plot.selection.setAttribute("visibility","visible");
+        plot.showAt(t);
+        return;
+      }
+      if(pointers.size)return;
+      const t=timeAt(e);
+      if(t===null)hide();else plot.showAt(t);
+    });
+    const finish=(e,cancel)=>{
+      if(!pointers.delete(e.pointerId))return;
+      pinch=null;
+      const press=drag;
+      drag=null;
+      plot.selection.setAttribute("visibility","hidden");
+      if(cancel||!press){lastTap=null;hide();return;}
+      const t=timeAt(e,true);
+      if(t===null)return;
+      if(Math.abs(e.clientX-press.x)>=8||press.moved){
+        lastTap=null;
+        if(!press.touch&&Math.abs(e.clientX-press.x)>=8){
+          const left=Math.min(t,press.t),right=Math.max(t,press.t);
+          const span=Math.max(minimumSpan,right-left);
+          change((left+right-span)/2,(left+right+span)/2);
+        }
+        return;
+      }
+      if(!press.touch)return;
+      if(lastTap&&e.timeStamp-lastTap.time<350&&Math.abs(lastTap.x-e.clientX)<24){
+        lastTap=null;toggle(t);
+      }else lastTap={time:e.timeStamp,x:e.clientX};
+    };
+    svg.addEventListener("pointerup",e=>finish(e,false));
+    svg.addEventListener("pointercancel",e=>finish(e,true));
+    svg.addEventListener("lostpointercapture",e=>finish(e,true));
+    svg.addEventListener("pointerleave",()=>{if(!pointers.size)hide();});
+    svg.addEventListener("dblclick",e=>{
+      const t=timeAt(e);
+      if(t===null||e.sourceCapabilities?.firesTouchEvents)return;
+      e.preventDefault();toggle(t);
+    });
+    svg.addEventListener("wheel",e=>{
+      const t=timeAt(e);
+      if(t===null)return;
+      if(e.ctrlKey||e.metaKey){
+        e.preventDefault();
+        if(e.deltaY)zoomAt(e.deltaY<0?1/1.4:1.4,t);
+        return;
+      }
+      const dx=e.shiftKey?(e.deltaX||e.deltaY):e.deltaX;
+      if(!this._historyViewport||!dx||(!e.shiftKey&&Math.abs(dx)<Math.abs(e.deltaY)))return;
+      e.preventDefault();
+      const shift=dx*(e.deltaMode===1?16:1)*(end-start)/(right()-L);
+      change(start+shift,end+shift);
+    },{passive:false});
+    svg.addEventListener("keydown",e=>{
+      const t=this._historyCursorEpoch??this._historyAnchor;
+      if(e.key==="Escape")reset();
+      else if(e.key==="+"||e.key==="="||e.key==="-")
+        zoomAt(e.key==="-"?1.5:1/1.5,t??(start+end)/2);
+      else if(e.key==="ArrowLeft"||e.key==="ArrowRight")
+        inspect(clamp((t??end)+(e.key==="ArrowRight"?1:-1)*plot.intervalMs,start,end));
+      else return;
+      e.preventDefault();
+    });
+    add(panel,el("p","historyFoot",
+      "One scale for every line (kW). Battery above 0 = discharging; below 0 = charging. "+
+      "Grid above 0 = importing; below 0 = exporting (direction inferred from SAJ monitor). "+
+      "Only actual Home Assistant Recorder measurements are shown; gaps remain gaps."));
+    if(this._historyError)add(panel,el("p","bad",this._historyError));
+    return panel;
+  }
+  _drawHistoryPlot(svg,tooltip,{start,now,width,height,L,R,activeKeys,series,labels,colors}){
+    const T=22,B=height-46;
+    let maxRaw=0,minRaw=0;
+    const visible={};
+    for(const [key,points] of Object.entries(series)){
+      if(!activeKeys.includes(key.startsWith("grid")?"grid":key))continue;
+      // Recorder series are sorted once when fetched. Bound work to this view.
+      let lo=0,hi=points.length;
+      while(lo<hi){
+        const mid=(lo+hi)>>1;
+        if(points[mid].t<start)lo=mid+1;else hi=mid;
+      }
+      let last=lo;
+      while(last<points.length&&points[last].t<=now){
+        const kw=points[last++].y/(key==="gridExport"?-1000:1000);
+        maxRaw=Math.max(maxRaw,kw);minRaw=Math.min(minRaw,kw);
+      }
+      visible[key]=points.slice(lo,last);
+    }
     // Rounded human-readable major intervals: 0.5, 1, 2, 5, 10, ... kW
     const niceStep=(v)=>{
       if(v<=0)return 1;
@@ -1950,26 +2241,22 @@ class SajTOUDynamicCard extends HTMLElement {
     let low=Math.min(0,Math.floor(minRaw/step)*step);
     if(high-low>step*9){const wider=niceStep((maxRaw-minRaw)/6);high=Math.max(wider,Math.ceil(maxRaw/wider)*wider);low=Math.min(0,Math.floor(minRaw/wider)*wider);}
     const ns="http://www.w3.org/2000/svg";
-    const svg=document.createElementNS(ns,"svg");
-    svg.setAttribute("viewBox","0 0 960 360");
+    svg.setAttribute("viewBox","0 0 "+width+" "+height);
     svg.setAttribute("data-view-start",String(start));
     svg.setAttribute("data-view-end",String(now));
     svg.setAttribute("data-y-low-kw",String(low));
     svg.setAttribute("data-y-high-kw",String(high));
-    svg.setAttribute("class","historySvg");
-    svg.setAttribute("role","img");
-    svg.setAttribute("aria-label","Recorded power history in kilowatts, showing battery charging below zero and grid exports below zero");
     const make=(tag,attrs,content)=>{
       const item=document.createElementNS(ns,tag);
       Object.entries(attrs).forEach(([k,v])=>item.setAttribute(k,String(v)));
       if(content!==undefined)item.textContent=content;
       svg.append(item);return item;
     };
-    const L=63,R=938,T=22,B=306;
     const x=t=>L+Math.max(0,Math.min(1,(t-start)/(now-start)))*(R-L);
     const y=w=>B-(w/1000-low)/(high-low)*(B-T);
     const gridStep=niceStep((high-low)/6);
-    const digits=gridStep<1?1:0;
+    let digits=0;
+    while(digits<6&&Math.abs(Number(gridStep.toFixed(digits))-gridStep)>1e-9)digits++;
     for(let v=Math.ceil(low/gridStep)*gridStep;v<=high+gridStep/100;v+=gridStep){
       const py=y(v*1000);
       make("line",{x1:L,y1:py,x2:R,y2:py,stroke:"currentColor",
@@ -1978,26 +2265,27 @@ class SajTOUDynamicCard extends HTMLElement {
       make("text",{x:L-11,y:py+4,fill:"currentColor","fill-opacity":".8",
         "text-anchor":"end","font-size":13},Math.abs(v)<gridStep/100?"0":v.toFixed(digits));
     }
-    for(let i=0;i<=6;i++){
-      const dt=new Date(start+(now-start)*i/6);
+    const ticks=Math.max(1,Math.min(8,Math.floor((R-L)/(now-start<600000?164:128))));
+    const tickFormat=now-start<600000?{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}:
+      now-start<=86400000?{hour:"2-digit",minute:"2-digit"}:
+      {month:"short",day:"numeric",hour:"2-digit"};
+    for(let i=0;i<=ticks;i++){
+      const dt=new Date(start+(now-start)*i/ticks);
       const xx=x(dt.getTime());
       make("line",{x1:xx,y1:T,x2:xx,y2:B,stroke:"currentColor","stroke-opacity":".045"});
-      make("text",{x:xx,y:336,fill:"currentColor","fill-opacity":".72",
-        "text-anchor":i===0?"start":i===6?"end":"middle","font-size":12},
-        dt.toLocaleString(undefined,this._historyHours<=24?
-          {hour:"2-digit",minute:"2-digit"}:
-          {month:"short",day:"numeric",hour:"2-digit"}));
+      make("text",{x:xx,y:B+29,fill:"currentColor","fill-opacity":".72",
+        "text-anchor":i===0?"start":i===ticks?"end":"middle","font-size":12},
+        dt.toLocaleString(undefined,tickFormat));
     }
     make("text",{x:L,y:13,fill:"currentColor","fill-opacity":".7","font-size":12},"kW");
     const plot=(points,color,negative=false)=>{
-      const valid=points.filter(p=>p.t>=start&&p.t<=now).sort((a,b)=>a.t-b.t);
-      if(!valid.length)return;
+      if(!points.length)return;
       // Time-gap boundaries prevent long lines across missing recorder data.
       const spanMs=now-start;
       const maxGap=spanMs<=10*60000?90*1000:
         spanMs>=168*3600000?4*3600000:45*60000;
       let chunks=[],chunk=[],last=null;
-      for(const p of valid){
+      for(const p of points){
         if(last!==null&&p.t-last>maxGap&&chunk.length){chunks.push(chunk);chunk=[];}
         chunk.push(p);last=p.t;
       }
@@ -2018,19 +2306,26 @@ class SajTOUDynamicCard extends HTMLElement {
         })();
         const d=compact.map((p,i)=>(i?"L":"M")+x(p.t).toFixed(1)+","+
           y((negative?-1:1)*p.y).toFixed(1)).join(" ");
+        if(compact.length===1){
+          make("circle",{cx:x(compact[0].t),cy:y((negative?-1:1)*compact[0].y),r:2.6,fill:color});
+          continue;
+        }
+        // Shade each uninterrupted trace separately. The lines retain their
+        // measured kW values, including independently sampled import/export.
+        make("path",{d:d+" L"+x(compact[compact.length-1].t)+","+y(0)+
+          " L"+x(compact[0].t)+","+y(0)+" Z",fill:color,"fill-opacity":.12});
         make("path",{d,fill:"none",stroke:color,"stroke-width":2.2,
           "stroke-opacity":".96","stroke-linejoin":"round","stroke-linecap":"round"});
       }
     };
-    if(activeKeys.includes("solar"))plot(series.solar,colors.solar);
-    if(activeKeys.includes("home"))plot(series.home,colors.home);
-    if(activeKeys.includes("battery"))plot(series.battery,colors.battery);
+    if(activeKeys.includes("solar"))plot(visible.solar,colors.solar);
+    if(activeKeys.includes("home"))plot(visible.home,colors.home);
+    if(activeKeys.includes("battery"))plot(visible.battery,colors.battery);
     if(activeKeys.includes("grid")){
-      plot(series.gridImport,colors.grid);
-      plot(series.gridExport,colors.grid,true);
+      plot(visible.gridImport,colors.grid);
+      plot(visible.gridExport,colors.grid,true);
     }
-    // Mouse/touch/keyboard inspection: snaps to a time slot and reports the
-    // actual timestamp and reading nearest that slot, never an invented sample.
+    // Use the closest real Recorder sample for each series.
     const visibleHours=(now-start)/3600000;
     const intervalMinutes=visibleHours<=1/6?0.5:
       visibleHours<=1?1:visibleHours<=6?2:
@@ -2045,9 +2340,6 @@ class SajTOUDynamicCard extends HTMLElement {
         stroke:"var(--ha-card-background,#202124)","stroke-width":2,
         visibility:"hidden","pointer-events":"none"});
     }
-    const tooltip=el("div","historyTooltip");
-    tooltip.setAttribute("role","status");
-    tooltip.setAttribute("aria-live","off");
     const intro=el("span","historyEmpty",
       "Hover, tap or use ← / → on the graph to inspect recorded readings ("+
       (intervalMinutes<1?"30-second":intervalMinutes+"-minute")+" steps).");
@@ -2079,7 +2371,7 @@ class SajTOUDynamicCard extends HTMLElement {
       cursor.setAttribute("visibility","visible");
       tooltip.replaceChildren(el("strong",null,
         new Date(snap).toLocaleString(undefined,{
-          month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+
+          month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})+
         " · nearest actual readings"));
       const readings={
         solar:nearest(series.solar,snap),home:nearest(series.home,snap),
@@ -2115,7 +2407,7 @@ class SajTOUDynamicCard extends HTMLElement {
         const marker=markers[key];
         const value=readings[key];
         const visible=activeKeys.includes(key);
-        if(!visible||!value){
+        if(!visible||!value||value.t<start||value.t>now){
           marker.setAttribute("visibility","hidden");
         }else{
           marker.setAttribute("cx",x(value.t));
@@ -2147,74 +2439,9 @@ class SajTOUDynamicCard extends HTMLElement {
       cursor.setAttribute("visibility","hidden");
       Object.values(markers).forEach(m=>m.setAttribute("visibility","hidden"));
     };
-    svg.setAttribute("tabindex","0");
-    svg.setAttribute("aria-label",
-      "Historic Data graph. Use arrow keys for "+intervalMinutes+
-      "-minute intervals, or move pointer to inspect actual recorded power.");
-    let keyboardTime=now;
-    const pointerX=event=>{
-      // An SVG constrained by CSS max-height may have wide letterboxing.
-      // A simple percentage of rect.width is therefore NOT its plot x value.
-      try{
-        const matrix=svg.getScreenCTM?.(),point=svg.createSVGPoint?.();
-        if(matrix&&point&&typeof matrix.inverse==="function"){
-          point.x=event.clientX;point.y=event.clientY??0;
-          const local=point.matrixTransform(matrix.inverse());
-          if(Number.isFinite(local.x))return local.x;
-        }
-      }catch(_err){ /* support partial SVG APIs via geometry fallback */ }
-      const rect=svg.getBoundingClientRect();
-      const scale=Math.min(rect.width/960,rect.height/360);
-      if(!Number.isFinite(scale)||scale<=0)return NaN;
-      const leftPad=(rect.width-960*scale)/2;
-      return (event.clientX-rect.left-leftPad)/scale;
-    };
-    const epochAt=event=>{
-      const px=pointerX(event);
-      if(!Number.isFinite(px)||px<L||px>R)return null;
-      return start+(px-L)/(R-L)*(now-start);
-    };
-    svg.addEventListener("pointermove",event=>{
-      const epoch=epochAt(event);
-      if(epoch===null){hide();return;}
-      keyboardTime=epoch;showAt(epoch);
-    });
-    svg.addEventListener("pointerdown",event=>{
-      const epoch=epochAt(event);
-      if(epoch===null)return;
-      keyboardTime=epoch;showAt(epoch);
-    });
-    svg.addEventListener("wheel",event=>{
-      if(!event.ctrlKey)return;
-      const epoch=epochAt(event);
-      if(epoch===null)return;
-      event.preventDefault();
-      if(event.deltaY!==0)zoomAt(event.deltaY<0?1/1.4:1.4,epoch);
-    },{passive:false});
-    svg.addEventListener("dblclick",event=>{
-      event.preventDefault();
-      this._historyViewport=null;this._historyCursorEpoch=null;
-      const old=this.shadowRoot?.querySelector(".liveHistory");
-      if(old)old.replaceWith(this._historyChart());
-    });
-    svg.addEventListener("pointerleave",hide);
-    svg.addEventListener("keydown",event=>{
-      if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
-      event.preventDefault();
-      keyboardTime=Math.max(start,Math.min(now,keyboardTime+
-        (event.key==="ArrowRight"?intervalMs:-intervalMs)));
-      showAt(keyboardTime);
-    });
-    if(this._historyCursorEpoch!==null&&
-       Number.isFinite(this._historyCursorEpoch))
-      showAt(this._historyCursorEpoch);
-    add(panel,svg,tooltip);
-    add(panel,el("p","historyFoot",
-      "One scale for every line (kW). Battery above 0 = discharging; below 0 = charging. "+
-      "Grid above 0 = importing; below 0 = exporting (direction inferred from SAJ monitor). "+
-      "Only actual Home Assistant Recorder measurements are shown; gaps remain gaps."));
-    if(this._historyError)add(panel,el("p","bad",this._historyError));
-    return panel;
+    const selection=make("rect",{y:T,height:B-T,fill:"var(--primary-color,#03a9f4)",
+      "fill-opacity":.22,stroke:"var(--primary-color,#03a9f4)","pointer-events":"none",visibility:"hidden"});
+    return {selection,x,showAt,hide,intervalMs};
   }
   async _loadHistory(){
     if(this._historyPending||!this._hass)return;
@@ -2227,13 +2454,14 @@ class SajTOUDynamicCard extends HTMLElement {
     };
     const idList=Object.values(ids);
     const hours=this._historyHours;
-    const start=new Date(Date.now()-hours*3600000);
+    const requestedEnd=Date.now();
+    const start=new Date(requestedEnd-hours*3600000);
     const signature=hours+"|"+idList.join("|");
     if(this._historySignature===signature&&this._historyData)return;
     this._historyPending=true;this._historyError="";
     try{
       const query="?filter_entity_id="+encodeURIComponent(idList.join(","))+
-        "&end_time="+encodeURIComponent(new Date().toISOString())+
+        "&end_time="+encodeURIComponent(new Date(requestedEnd).toISOString())+
         "&minimal_response";
       const response=await this._hass.callApi("GET",
         "history/period/"+encodeURIComponent(start.toISOString())+query);
@@ -2258,7 +2486,7 @@ class SajTOUDynamicCard extends HTMLElement {
       if(hours!==this._historyHours)return;
       this._historyData=result;
       this._historySignature=signature;
-      this._historyFetchedAt=Date.now();
+      this._historyFetchedAt=requestedEnd;
     }catch(error){
       if(hours!==this._historyHours)return;
       this._historyData={solar:[],home:[],battery:[],gridImport:[],gridExport:[]};
@@ -2452,7 +2680,6 @@ class SajTOUDynamicCard extends HTMLElement {
         cell.addEventListener("click",()=>this._goPage("forecast"));
       }
     }
-    add(panel,this._historyChart());
     add(panel,el("div","flowFoot",
       "Today kWh: inverter daily counters; grid kWh is a partial-coverage power-integrated estimate. "+
       "Forecast by now is modeled, not measured. Grid import/export direction is provisional. "+
@@ -2563,6 +2790,8 @@ class SajTOUDynamicCard extends HTMLElement {
       // Monitoring only. No operating-mode buttons, TOU editing or VPP
       // buttons may be rendered on this page.
       add(card,this._energyOverview());
+      // Keep the interactive plot mounted when live energy totals refresh.
+      add(card,this._historyChart());
       add(card,this._costOverview());
       return;
     }
