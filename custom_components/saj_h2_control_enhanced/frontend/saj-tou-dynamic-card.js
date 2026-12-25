@@ -2445,7 +2445,7 @@ class SajTOUDynamicCard extends HTMLElement {
     add(panel,el("p","historyFoot",
       "Power uses the left kW axis; battery SOC uses the right 0–100% axis. Battery above 0 = discharging; below 0 = charging. "+
       "Grid above 0 = importing; below 0 = exporting (direction inferred from SAJ monitor). "+
-      "Only actual Home Assistant Recorder measurements are shown; gaps remain gaps."));
+      "Power shows actual Recorder measurements; SOC holds its last recorded state until a change or unavailable event."));
     if(this._historyError)add(panel,el("p","bad",this._historyError));
     return panel;
   }
@@ -2497,6 +2497,7 @@ class SajTOUDynamicCard extends HTMLElement {
     if(activeKeys.includes("soc")&&recorded.soc?.length){
       for(let v=0;v<=100;v+=25)make("text",{x:R+6,y:socY(v)+4,fill:colors.soc,"font-size":12},v+"%");
     }
+    const powerVisible=activeKeys.some(k=>k!=="soc");
     const gridStep=niceStep((high-low)/6);
     let digits=0;
     while(digits<6&&Math.abs(Number(gridStep.toFixed(digits))-gridStep)>1e-9)digits++;
@@ -2505,7 +2506,7 @@ class SajTOUDynamicCard extends HTMLElement {
       make("line",{x1:L,y1:py,x2:R,y2:py,stroke:"currentColor",
         "stroke-opacity":Math.abs(v)<gridStep/100?".53":".11",
         "stroke-width":Math.abs(v)<gridStep/100?1.6:1});
-      make("text",{x:L-11,y:py+4,fill:"currentColor","fill-opacity":".8",
+      if(powerVisible)make("text",{x:L-11,y:py+4,fill:"currentColor","fill-opacity":".8",
         "text-anchor":"end","font-size":13},Math.abs(v)<gridStep/100?"0":v.toFixed(digits));
     }
     const ticks=Math.max(1,Math.min(8,Math.floor((R-L)/(now-start<600000?164:128))));
@@ -2520,7 +2521,7 @@ class SajTOUDynamicCard extends HTMLElement {
         "text-anchor":i===0?"start":i===ticks?"end":"middle","font-size":12},
         dt.toLocaleString(undefined,tickFormat));
     }
-    make("text",{x:L,y:13,fill:"currentColor","fill-opacity":".7","font-size":12},"kW");
+    if(powerVisible)make("text",{x:L,y:13,fill:"currentColor","fill-opacity":".7","font-size":12},"kW");
     const plot=(points,color,negative=false,isSoc=false)=>{
       if(!points.length)return;
       const ordinate=isSoc?socY:y;
@@ -2570,7 +2571,29 @@ class SajTOUDynamicCard extends HTMLElement {
       plot(series.gridImport,colors.grid);
       plot(series.gridExport,colors.grid,true);
     }
-    if(activeKeys.includes("soc"))plot(series.soc,colors.soc,false,true);
+    // SOC is a state, not a regularly sampled power measurement.
+    // Carry the last known state forward, stopping at explicit unavailable events.
+    const socEvents=recorded.soc||[];
+    const socAt=t=>{
+      let lo=0,hi=socEvents.length;
+      while(lo<hi){const mid=(lo+hi)>>1;if(socEvents[mid].t<=t)lo=mid+1;else hi=mid;}
+      const p=socEvents[lo-1];
+      return p&&Number.isFinite(p.y)?p:null;
+    };
+    if(activeKeys.includes("soc")){
+      let prior=socAt(start),d=prior?"M"+x(start)+","+socY(prior.y):"";
+      for(const p of socEvents){
+        if(p.t<=start||p.t>now)continue;
+        if(prior)d+=" H"+x(p.t);
+        if(Number.isFinite(p.y)){
+          d+=prior?" V"+socY(p.y):" M"+x(p.t)+","+socY(p.y);
+          prior=p;
+        }else prior=null;
+      }
+      if(prior)d+=" H"+x(now);
+      if(d)make("path",{d,fill:"none",stroke:colors.soc,"stroke-width":1.8,
+        "stroke-dasharray":"6 4","stroke-linejoin":"round"});
+    }
     // Use the closest real Recorder sample for each series.
     const visibleHours=(now-start)/3600000;
     const intervalMinutes=visibleHours<=1/6?0.5:
@@ -2621,7 +2644,7 @@ class SajTOUDynamicCard extends HTMLElement {
         " · nearest actual readings"));
       const readings={
         solar:nearest(recorded.solar,snap),home:nearest(recorded.home,snap),
-        battery:nearest(recorded.battery,snap),soc:nearest(recorded.soc,snap)
+        battery:nearest(recorded.battery,snap),soc:socAt(snap)
       };
       const imp=nearest(recorded.gridImport,snap);
       const exp=nearest(recorded.gridExport,snap);
@@ -2653,10 +2676,10 @@ class SajTOUDynamicCard extends HTMLElement {
         const marker=markers[key];
         const value=readings[key];
         const visible=activeKeys.includes(key);
-        if(!visible||!value||value.t<start||value.t>now){
+        if(!visible||!value||(key!=="soc"&&value.t<start)||value.t>now){
           marker.setAttribute("visibility","hidden");
         }else{
-          marker.setAttribute("cx",x(value.t));
+          marker.setAttribute("cx",x(key==="soc"?snap:value.t));
           marker.setAttribute("cy",key==="soc"?socY(value.y):y(value.y));
           marker.setAttribute("visibility","visible");
         }
@@ -2664,7 +2687,7 @@ class SajTOUDynamicCard extends HTMLElement {
         const item=el("span","historyValue");
         item.style.color=colors[key];
         item.textContent=label+": "+(value?
-          (key==="soc"?value.y.toFixed(1)+"%":(value.y/1000).toFixed(2)+" kW")+
+          (key==="soc"?value.y.toFixed(1)+"% · last recorded state":(value.y/1000).toFixed(2)+" kW")+
             (key==="grid"?(value.y<0?" · exporting":
               value.y>0?" · importing":" · no net exchange"):""):
           "— no nearby reading");
@@ -2722,7 +2745,10 @@ class SajTOUDynamicCard extends HTMLElement {
         for(const sample of samples){
           const timestamp=Date.parse(sample.last_changed||sample.last_updated||"");
           const raw=String(sample.state);
-          if(["unknown","unavailable",""].includes(raw))continue;
+          if(["unknown","unavailable",""].includes(raw)){
+            if(key==="soc"&&Number.isFinite(timestamp))result[key].push({t:timestamp,y:null});
+            continue;
+          }
           const value=Number(raw);
           if(Number.isFinite(timestamp)&&Number.isFinite(value)&&(key!=="soc"||(value>=0&&value<=100)))
             result[key].push({t:timestamp,y:value});
