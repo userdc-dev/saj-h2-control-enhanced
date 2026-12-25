@@ -665,7 +665,7 @@ class SajTOUDynamicCard extends HTMLElement {
     this._historyViewport = null;
     this._historyAnchor = null;
     this._historyCursorEpoch = null;
-    this._historyVisible = {solar:true,home:true,battery:true,grid:true};
+    this._historyVisible = {solar:true,home:true,battery:true,grid:true,soc:true};
     this._historySignature = "";
     this._historyFetchedAt = 0;
     this._forecastHistoryData = null;
@@ -2152,7 +2152,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const heading=el("div","historyHead");
     const title=el("div");
     add(title,el("h3",null,"Historic Data"),
-      el("div","muted","Recorded power · kW · signed battery and grid flow · v"+CARD_VERSION));
+      el("div","muted","Recorded power (kW) · Battery SOC (%) · v"+CARD_VERSION));
     const select=el("select");
     for(const hours of [1/6,6,12,24,48,168]){
       const option=el("option",null,hours===1/6?"10 minutes":hours===168?"7 days":hours+" hours");
@@ -2558,7 +2558,8 @@ class SajTOUDynamicCard extends HTMLElement {
         // measured kW values, including independently sampled import/export.
         if(!isSoc)make("path",{d:d+" L"+x(compact[compact.length-1].t)+","+y(0)+
           " L"+x(compact[0].t)+","+y(0)+" Z",fill:color,"fill-opacity":.12});
-        make("path",{d,fill:"none",stroke:color,"stroke-width":2.2,
+        make("path",{d,fill:"none",stroke:color,"stroke-width":isSoc?1.8:2.2,
+          "stroke-dasharray":isSoc?"6 4":"none",
           "stroke-opacity":".96","stroke-linejoin":"round","stroke-linecap":"round"});
       }
     };
