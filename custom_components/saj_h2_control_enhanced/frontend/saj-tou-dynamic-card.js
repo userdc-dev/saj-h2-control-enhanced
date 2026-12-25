@@ -2732,7 +2732,7 @@ class SajTOUDynamicCard extends HTMLElement {
   getCardSize() {return 7;}
   getStubConfig() {return {};}
 
-  _livePowerFlow(values,monitorToday,gridToday){
+  _livePowerFlow(values,monitorToday={},gridToday={}){
     const box=el("div","livePowerFlow");
     const {solar,home,battery,soc,gridImport:imp,gridExport:exp}=values;
     const grid=imp===null||exp===null?null:imp-exp;
@@ -2762,7 +2762,7 @@ class SajTOUDynamicCard extends HTMLElement {
     node(230,64,yellow,"Solar PV",solar,solar===null?"Unavailable":solar>15?"Generating":"Idle","M-17 8 L-12 -10 H12 L17 8 Z M-14 -1 H14 M-5 -10 L-6 8 M5 -10 L6 8 M0 8 V13 M-8 13 H8",["Generated today: "+fmtTodayKwh(monitorToday.solar)]);
     node(74,210,purple,"Grid",grid,grid===null?"Unavailable":grid>15?"Import*":grid< -15?"Export*":"Idle","M-13 13 L0 -15 L13 13 M-8 2 H8 M-12 -5 H12 M-8 2 L13 13 M8 2 L-13 13",["Imported: "+fmtTodayKwh(gridToday.import),"Exported: "+fmtTodayKwh(gridToday.export)]);
     node(386,210,blue,"Home",home,home===null?"Unavailable":"Consumption","M-15 0 L0 -13 L15 0 M-11 -3 V12 H11 V-3 M-3 12 V3 H3 V12",["Used today: "+fmtTodayKwh(monitorToday.home)]);
-    node(230,356,green,"Battery"+(soc===null?"":" · "+soc.toFixed(0)+"%"),battery,battery===null?"Unavailable":battery>15?"Discharging":battery< -15?"Charging":"Idle","M-17 -8 H15 V8 H-17 Z M15 -3 H19 V3 H15 M-12 0 H10",["Stored: "+fmtEnergy(values.stored),"Charged: "+fmtTodayKwh(monitorToday.charge),"Discharged: "+fmtTodayKwh(monitorToday.discharge)]);
+    node(230,356,green,"Battery"+(soc===null?"":" · "+soc.toFixed(0)+"%"),battery,battery===null?"Unavailable":battery>15?"Discharging":battery< -15?"Charging":"Idle","M-17 -8 H15 V8 H-17 Z M15 -3 H19 V3 H15 M-12 0 H10",["Stored: "+fmtEnergy(values.stored??null),"Charged: "+fmtTodayKwh(monitorToday.charge),"Discharged: "+fmtTodayKwh(monitorToday.discharge)]);
     make("circle",{cx:230,cy:210,r:22,fill:"var(--card-background-color, #fff)",stroke:"var(--divider-color, #999)","stroke-width":2});
     make("path",{d:"M217 210 Q223 196 230 210 T243 210",fill:"none",stroke:"currentColor","stroke-width":2});
     label(230,253,"SAJ H2",11);
