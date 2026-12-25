@@ -364,12 +364,12 @@ async function main(){
   assert.ok(find(card.shadowRoot,"historyZoomHint").textContent.includes("Ctrl"));
   assert.ok(find(card.shadowRoot,"historySvg").listeners.pointerdown,
     "mobile users retain tap inspection");
-  const buttons=findAll(card.shadowRoot,"button").filter(b=>b.className==="historyZoomButton");
-  assert.equal(buttons.length,3,"zoom in/out/reset controls available on mobile");
-  assert.equal(buttons[0].disabled,false);
-  assert.equal(buttons[1].disabled,false);
-  assert.equal(buttons[2].disabled,false);
-  buttons[2].listeners.click();
+  const zoomButtons=findAll(card.shadowRoot,"button").filter(b=>b.className==="historyZoomButton");
+  assert.equal(zoomButtons.length,3,"zoom in/out/reset controls available on mobile");
+  assert.equal(zoomButtons[0].disabled,false);
+  assert.equal(zoomButtons[1].disabled,false);
+  assert.equal(zoomButtons[2].disabled,false);
+  zoomButtons[2].listeners.click();
   const resetSvg=find(card.shadowRoot,"historySvg");
   assert.equal(card._historyViewport,null,"reset returns to full time window");
   assert.ok(Number(resetSvg.getAttribute("data-y-high-kw"))>=12,
