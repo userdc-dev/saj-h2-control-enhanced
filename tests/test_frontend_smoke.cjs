@@ -80,7 +80,11 @@ const js=fs.readFileSync(path.resolve(__dirname,"../custom_components/saj_h2_con
 vm.runInNewContext(js,globals,{filename:"saj-tou-dynamic-card.js"});
 const Card=registry.get("saj-tou-dynamic-card");
 assert.ok(Card,"custom element registered");
-const card=new Card();
+const build=JSON.parse(fs.readFileSync(path.resolve(__dirname,
+  "../custom_components/saj_h2_control_enhanced/manifest.json"),"utf8")).version;
+const Current=registry.get("saj-h2-control-v"+build.replaceAll(".",""));
+assert.ok(Current&&Card.prototype instanceof Current,"old and new card names both resolve on clean load");
+const card=new Current();
 const roles=[
   ["grid_signed_power","sensor.home_grid_signed_power","Grid power signed"],
   ["grid_import_power","sensor.home_grid_import_power","Power imported"],
@@ -227,6 +231,16 @@ async function main(){
     entity_id:"sensor.saj_h2_safe_monitor_battery_discharge_today",
     state:"0.42",attributes:{unit_of_measurement:"kWh"}};
     card._historyChart=originalHistoryChart;
+  card._historyPending=true;
+  for(const data of [null,{}]){
+    card._historyData=data;
+    const empty=card._historyChart();
+    assert.ok(empty.textContent.includes("v"+build));
+    const toolbar=findAll(empty,"button").filter(b=>b.className==="historyZoomButton");
+    assert.deepEqual(toolbar.map(b=>b.textContent),["+","−","Reset"]);
+    assert.ok(toolbar.every(b=>b.disabled),"show disabled controls while readings unavailable");
+  }
+  card._historyPending=false;
   card._historyHours=1/6;
   card._historyData={
     solar:[{t:Date.now()-120000,y:3200},{t:Date.now()-60000,y:4200}],

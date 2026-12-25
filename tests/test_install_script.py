@@ -31,6 +31,11 @@ class SingleRepositoryInstallTests(unittest.TestCase):
                 )
                 (source / "__init__.py").write_text("# bundled test integration\n")
                 (source / "code.txt").write_text("new version\n")
+            (control_src / "frontend").mkdir()
+            card = control_src / "frontend" / "saj-tou-dynamic-card.js"
+            card.write_text("// test card")
+            (control_src / "frontend_setup.py").write_text("# test URL")
+            (control_src / "dashboard_title.py").write_text("# test layout")
             for name in ("const.py", "sensor.py", "solar_forecast.py",
                          "solar_model.py"):
                 (safe_src / name).write_text("# bundled monitor component\n")
@@ -48,6 +53,7 @@ class SingleRepositoryInstallTests(unittest.TestCase):
                 "url=next(v for v in args if v.startswith('https://'))\n"
                 "expected='https://github.com/userdc-dev/"
                 "saj-h2-control-enhanced/archive/refs/heads/main.tar.gz'\n"
+                "if os.getenv('SAJ_COMMIT'): expected=expected.replace('refs/heads/main',os.environ['SAJ_COMMIT'])\n"
                 "if url != expected: raise RuntimeError('External repo requested! '+url)\n"
                 "shutil.copyfile(os.environ['ONE_ARCHIVE'], "
                 "args[args.index('--output')+1])\n"
@@ -58,6 +64,7 @@ class SingleRepositoryInstallTests(unittest.TestCase):
             calls = root / "curl_calls.txt"
             env = dict(os.environ)
             env["PATH"] = str(curl_dir) + os.pathsep + env.get("PATH", "")
+            env.pop("SAJ_COMMIT", None)
             env["ONE_ARCHIVE"] = str(tar_path)
             env["CURL_CALLS"] = str(calls)
 
@@ -101,6 +108,24 @@ class SingleRepositoryInstallTests(unittest.TestCase):
             self.assertEqual((safe / "code.txt").read_text(),
                              "DO NOT CHANGE EXISTING SAFE MONITOR\n")
             self.assertEqual(len(calls.read_text().splitlines()), 3)
+
+            # Pin a specific build even if the branch archive is stale.
+            env["SAJ_COMMIT"] = "a" * 40
+            pinned_root = "saj-h2-control-enhanced-" + env["SAJ_COMMIT"]
+            card.write_text("// pinned card")
+            with tarfile.open(tar_path, "w:gz") as archive:
+                archive.add(source_repo, arcname=pinned_root)
+            result = install("--control-only")
+            self.assertIn("Verified controller files", result.stdout)
+            installed = control / "frontend" / card.name
+            self.assertEqual(installed.read_text(), "// pinned card")
+            self.assertTrue(calls.read_text().splitlines()[-1].endswith(env["SAJ_COMMIT"] + ".tar.gz"))
+            card.unlink()
+            with tarfile.open(tar_path, "w:gz") as archive:
+                archive.add(source_repo, arcname=pinned_root)
+            with self.assertRaises(subprocess.CalledProcessError):
+                install("--control-only")
+            self.assertEqual(installed.read_text(), "// pinned card")
 
     def test_bad_argument_fails_without_install(self):
         with tempfile.TemporaryDirectory() as folder:

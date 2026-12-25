@@ -91,3 +91,13 @@ Unavailable monitor sensors must display unavailable values, never fabricated ze
 Supported live-write profile is the field-tested SAJ **H2-10K-S3-A / firmware v2.018**. Other models/firmware are blocked for writes until verified. Read-only data and test simulations do not prove a safe live write. Modes 2/3, BMS protections, reserve SOC, off-grid settings and export limits remain blocked. No startup, polling or scheduled Modbus writes. Multi-word schedule changes are not atomic; a failed write may have applied partly. Backing up integration code **does not undo changes made to the inverter**.
 
 For engineering and hardware-test detail, read [DEVELOPER_HANDOFF.md](../DEVELOPER_HANDOFF.md).
+
+## Checking the installed graph
+
+After an update and restart, reopen **SAJ TOU Control → Energy → Historic Data**. The subtitle shows the browser's card version. The time selector has **+ / − / Reset** beside it. Controls stay disabled until readings arrive. Click a time and press **+** or drag over an interval to zoom.
+
+On Docker, check the actual container with `docker exec homeassistant cat /config/custom_components/saj_h2_control_enhanced/manifest.json`. The version should match the graph subtitle. To pin the installer's archive to a particular build, set `SAJ_COMMIT` to its full 40-character commit SHA when running that same commit's installer. The script verifies the copied frontend files before reporting success.
+
+If the versions differ, try a fresh private browser window. In the browser network panel look for `/saj-h2-tou/v0528/saj-tou-dynamic-card.js` for v0.5.28. If this URL fails after restart, review integration startup logs. If it loads, check whether an older dashboard resource also registers the legacy card. There is no need to delete integrations, clear Recorder history, or edit files in .storage.
+
+The default SAJ dashboard uses `custom:saj-h2-control-v0528`. Only the two exact original single-panel layouts migrate. The old `custom:saj-tou-dynamic-card` alias remains supported. If your dashboard is customised and an old resource owns that alias, change only the affected card's type to the current name in the dashboard editor. If rolling back to a release before v0.5.28, restore that card's legacy type in the editor.

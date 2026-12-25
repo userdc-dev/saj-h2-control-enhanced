@@ -1,5 +1,7 @@
 """Offline non-destructive migration tests for Home Assistant view title."""
 import importlib.util
+import json
+from copy import deepcopy
 from pathlib import Path
 import unittest
 
@@ -52,6 +54,36 @@ class TitleMigrationTest(unittest.TestCase):
     def test_migration_is_idempotent(self):
         updated = module.migrate_generated_view_title(old_dashboard())
         self.assertIsNone(module.migrate_generated_view_title(updated))
+
+    def test_generated_layout_uses_current_build_once(self):
+        version = json.loads(FILE.with_name("manifest.json").read_text())["version"]
+        current = "custom:saj-h2-control-v" + version.replace(".", "")
+        for title in ("Time of Use", "SAJ H2 Control"):
+            config = old_dashboard()
+            config["views"][0]["title"] = title
+            original = deepcopy(config)
+            updated = module.migrate_generated_dashboard(config)
+            self.assertEqual(config, original)
+            self.assertEqual(updated, module.generated_dashboard())
+            self.assertEqual(updated["views"][0]["cards"], [{"type": current}])
+            self.assertEqual(updated["views"][0]["title"], "SAJ H2 Control")
+            self.assertIsNone(module.migrate_generated_dashboard(updated))
+
+    def test_card_upgrade_skips_every_customization(self):
+        for edit in (
+            lambda x: x.update(background="blue"),
+            lambda x: x["views"][0].update(icon="mdi:solar-power"),
+            lambda x: x["views"][0].update(title="Personal energy"),
+            lambda x: x["views"][0]["cards"][0].update(name="Custom"),
+            lambda x: x["views"].append({"title": "Another view"}),
+        ):
+            for title in ("SAJ H2 Control", "Time of Use"):
+                config = old_dashboard()
+                config["views"][0]["title"] = title
+                edit(config)
+                original = deepcopy(config)
+                self.assertIsNone(module.migrate_generated_dashboard(config))
+                self.assertEqual(config, original)
 
     def test_malformed_configs_are_skipped(self):
         for data in (None, [], {}, {"title":"SAJ TOU Control"}, {"views":None}):
