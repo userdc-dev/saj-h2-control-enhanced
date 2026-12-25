@@ -1,4 +1,5 @@
 """Repository integrity and UI/packaging regressions (no HA or inverter I/O)."""
+import ast
 import json
 from pathlib import Path
 import re
@@ -64,6 +65,20 @@ class PackageAndUI(unittest.TestCase):
         self.assertIn("bundled_components/saj_h2_safe", source)
         self.assertIn("Existing SAJ H2 Safe Monitor detected", source)
         self.assertNotIn("saj-h2-safe-enhanced/archive", source)
+
+    def test_interval_wrappers_are_async_and_await_their_work(self):
+        tree = ast.parse((CUSTOM / "__init__.py").read_text())
+        for name, target in (("weekly_learning", "scheduled_learning"),
+                             ("scheduled_vpp_tick", "vpp_watchdog_tick")):
+            wrappers = [node for node in ast.walk(tree)
+                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and node.name == name]
+            self.assertEqual(len(wrappers), 1)
+            self.assertIsInstance(wrappers[0], ast.AsyncFunctionDef)
+            self.assertTrue(any(isinstance(node, ast.Await)
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name)
+                and node.value.func.id == target for node in ast.walk(wrappers[0])))
 
     def test_clean_visual_statuses_and_compact_schedule_actions(self):
         card = JS.read_text()

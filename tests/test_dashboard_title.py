@@ -69,6 +69,15 @@ class TitleMigrationTest(unittest.TestCase):
             self.assertEqual(updated["views"][0]["title"], "SAJ H2 Control")
             self.assertIsNone(module.migrate_generated_dashboard(updated))
 
+    def test_previous_versioned_default_migrates_without_customizations(self):
+        old = module.generated_dashboard()
+        old["views"][0]["cards"] = [{"type": "custom:saj-h2-control-v0528"}]
+        original = deepcopy(old)
+        self.assertEqual(module.migrate_generated_dashboard(old), module.generated_dashboard())
+        self.assertEqual(old, original)
+        old["views"][0]["cards"][0]["name"] = "Custom"
+        self.assertIsNone(module.migrate_generated_dashboard(old))
+
     def test_card_upgrade_skips_every_customization(self):
         for edit in (
             lambda x: x.update(background="blue"),

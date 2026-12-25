@@ -1,3 +1,11 @@
+## v0.5.29 — Live energy and historic graph design (2026-12-25)
+
+- Preserve the approved live power-flow diagram, revised forecast tiles and historic graph. Solar, House, Battery, Grid and Battery SOC have independent legend switches; SOC uses a separate 0–100% axis and preserves explicit unavailable gaps. Zoom buttons, drag, pan, pinch, keyboard and actual sample inspection remain.
+- Match the manifest, card tag and static resource to `0.5.29` / `v0529`; migrate an unmodified v0.5.28 generated dashboard while preserving customized dashboards and the legacy card alias.
+- Fix the weekly forecast-learning and 20-second read-only VPP watchdog interval wrappers to await their coroutines on Home Assistant's event loop. No new inverter writes, live VPP dispatch, protection changes or schedule changes.
+- Expand offline regression tests for SOC gaps/held states, all legend switches, exact dashboard migration and async callback wiring. The bundled read-only monitor and Recorder history are unchanged.
+- Owner-observed evening TOU discharge and return to outside-window self-consumption are encouraging field evidence for one manual schedule, not a verified SAPN limit, BMS current cap or universal hardware certification.
+
 ## v0.5.25 — Reliable VPP battery SOC preflight (2026-11-02)
 
 - Fixed the message **Recent battery state of charge is unavailable** when the Control dashboard was otherwise connected. The old preflight depended on a single assumed Home Assistant sensor ID and a 90-second sensor timestamp.

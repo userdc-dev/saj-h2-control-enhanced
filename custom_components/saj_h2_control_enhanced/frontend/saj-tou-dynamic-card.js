@@ -7,7 +7,7 @@
 // Browser custom elements are first-registration-wins. A legacy resource can
 // load before the integration's current URL, so the generated dashboard uses
 // a build-specific name. Keep manual cards working under the original alias.
-const CARD_VERSION = "0.5.28";
+const CARD_VERSION = "0.5.29";
 const TAG = "saj-h2-control-v"+CARD_VERSION.replaceAll(".","");
 const LEGACY_TAG = "saj-tou-dynamic-card";
 if (customElements.get(TAG)) return;

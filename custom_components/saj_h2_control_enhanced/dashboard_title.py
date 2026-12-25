@@ -8,7 +8,8 @@ OLD_VIEW_TITLE = "Time of Use"
 NEW_VIEW_TITLE = "SAJ H2 Control"
 DASHBOARD_TITLE = "SAJ TOU Control"
 CARD_TYPE = "custom:saj-tou-dynamic-card"
-MANAGED_TYPE = "custom:saj-h2-control-v0528"
+MANAGED_TYPE = "custom:saj-h2-control-v0529"
+PREVIOUS_MANAGED_TYPE = "custom:saj-h2-control-v0528"
 
 
 def migrate_generated_view_title(config):
@@ -50,9 +51,12 @@ def generated_dashboard():
 
 
 def migrate_generated_dashboard(config):
-    """Only the two exact historical defaults are owned by this integration."""
+    """Upgrade only exact historical and previous generated layouts."""
     legacy = generated_dashboard()
     view = legacy["views"][0]
     view["cards"] = [{"type": CARD_TYPE}]
     normalized = migrate_generated_view_title(config) or config
-    return generated_dashboard() if normalized == legacy else None
+    if normalized == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": PREVIOUS_MANAGED_TYPE}]
+    return generated_dashboard() if config == legacy else None

@@ -477,6 +477,53 @@ async function main(){
   events.pointerup(touch(.6,1));checkView(.25,.75);
   events.keydown({key:"Escape",preventDefault(){}});checkView(0,1);
   console.log("History chart: off-centre zoom, range selection, pan, pinch and reset OK");
+  // SOC has its own percentage scale, holds an unchanged reading across
+  // the window, breaks at explicit unavailable events, and is independently
+  // switchable along with every existing power series.
+  const socNow=Date.now();
+  card._historyHours=1/6;
+  card._historyFetchedAt=socNow;
+  card._historyViewport=null;
+  card._historyAnchor=null;
+  card._historyCursorEpoch=null;
+  card._historyData={
+    solar:[{t:socNow-540000,y:2000},{t:socNow-520000,y:2400}],
+    home:[{t:socNow-540000,y:1200}], battery:[{t:socNow-540000,y:-800}],
+    gridImport:[{t:socNow-540000,y:0}], gridExport:[{t:socNow-540000,y:1500}],
+    soc:[{t:socNow-720000,y:92},{t:socNow-300000,y:null},
+         {t:socNow-180000,y:90}]
+  };
+  const socChart=card._historyChart();
+  card.shadowRoot.replaceChildren(socChart);
+  const socSvg=find(socChart,"historySvg");
+  const socPath=()=>findAll(find(card.shadowRoot,"historySvg"),"path")
+    .find(p=>p.getAttribute("stroke")==="#f08cae");
+  assert.ok(socPath(),"SOC must plot a held state even before the visible window");
+  assert.equal((socPath().getAttribute("d").match(/M/g)||[]).length,2,
+    "unavailable SOC must break the path rather than fabricate a continuous line");
+  assert.ok(findAll(socSvg,"text").some(t=>t.textContent==="100%"));
+  const kwHigh=Number(socSvg.getAttribute("data-y-high-kw"));
+  assert.ok(kwHigh>=2.4&&kwHigh<10,"SOC must not inflate the kW axis");
+  const inspectSoc=f=>socSvg.listeners.pointermove({clientX:60+(63+(908-63)*f)*300/360});
+  inspectSoc(.2);
+  assert.match(find(socChart,"historyTooltip").textContent,/Battery SOC: 92\.0%/);
+  inspectSoc(.6);
+  assert.match(find(socChart,"historyTooltip").textContent,/Battery SOC: — no nearby reading/);
+  inspectSoc(.9);
+  assert.match(find(socChart,"historyTooltip").textContent,/Battery SOC: 90\.0%/);
+  for(const [key,label] of Object.entries({solar:"Solar production",home:"House usage",battery:"Battery ±",grid:"Grid ±",soc:"Battery SOC"})){
+    const toggle=()=>findAll(find(card.shadowRoot,"historyLegend"),"label")
+      .find(n=>n.textContent.includes(label));
+    for(const checked of [false,true]){
+      const input=findAll(toggle(),"input")[0];
+      input.checked=checked; input.listeners.change();
+      assert.equal(card._historyVisible[key],checked);
+      assert.equal(findAll(toggle(),"input")[0].checked,checked);
+      if(key==="soc")assert.equal(Boolean(socPath()),checked);
+    }
+  }
+  console.log("History SOC: fixed percent axis, unchanged state, unavailable gap and all five toggles OK");
+  card._historyFetchedAt=0;
   card._historyHours=24;
   card._historyViewport=null;
   card._historyCursorEpoch=null;

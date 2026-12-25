@@ -4,11 +4,13 @@
 
 > **New developer / AI assistant:** [READ THE COMPLETE DEVELOPER_HANDOFF.md FIRST](DEVELOPER_HANDOFF.md). The handover includes exact inverter registers, code architecture, real-vs-simulated testing evidence, safety gates, recovery steps, and outstanding requirements. The historical chronology is preserved in [the archive](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md).
 >
-> **Version in this README:** v0.5.28. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
+> **Version in this README:** v0.5.29. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
 
 **Versioning rule:** Keep iterative improvements in the pre-1.0 patch series (`0.5.6`, `0.5.7`, etc.) until the complete feature set is stable and hardware-verified. Reserve **v1.0.0** for the final release; do not prematurely claim stability with a major version bump.
 
 ## What this integration does
+
+- **v0.5.29 — Live energy and historic graph design:** directional live power flow, solar forecast tiles, separate 0–100% battery SOC trace, all five individually switchable graph legends and existing zoom/pan/inspection controls. Recorder measurements and explicit unavailable SOC gaps remain distinct. Versioned card registration upgrades the exact previous generated dashboard without replacing custom layouts. Weekly forecast-learning and read-only VPP watchdog callbacks now await their work on Home Assistant's event loop. No changes to inverter writes, protection limits or live VPP dispatch. Offline tests are not hardware certification.
 
 - **Dashboard loading (v0.5.28)** — Historic Data shows the loaded card version and keeps **+ / − / Reset** visible while readings load. An older script can no longer claim the generated dashboard's card name. Only the exact original layouts upgrade automatically. See [checking the installed graph](docs/INSTALLATION.md#checking-the-installed-graph) for customised dashboards and Docker verification.
 - **Historic Data zoom and pan (v0.5.27)** — In **Energy → Historic Data**, drag across any interval to zoom, or double-click a time to zoom in and double-click again to reset. Click or tap a time before using **+ / −** to keep that point in place. **Ctrl/Cmd + wheel** zooms at the pointer. Ordinary vertical scrolling still scrolls the page.

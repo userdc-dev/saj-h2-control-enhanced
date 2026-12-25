@@ -1,6 +1,6 @@
 # Developer handover — SAJ H2 Control Enhanced
 
-**Canonical current guide; updated 2026-11-02, Australia/Adelaide.** Read this before changing any code, dashboard, or Modbus control. **Current version at the time of this handover: 0.5.24.** The project was previously design-only, but now has a deployed Home Assistant control integration with working mode controls, schedule editing code, new fallback control, and read-only energy graphics/table within the TOU dashboard. **Not every writable feature has been proven on the owner's actual inverter.**
+**Canonical current guide; v0.5.29 addendum added 2026-12-25, Australia/Adelaide.** Read this before changing any code, dashboard, or Modbus control. **Original handover baseline: 0.5.24; see the v0.5.29 addendum below.** The project was previously design-only, but now has a deployed Home Assistant control integration with working mode controls, schedule editing code, new fallback control, and read-only energy graphics/table within the TOU dashboard. **Not every writable feature has been proven on the owner's actual inverter.**
 
 **Repository:** https://github.com/userdc-dev/saj-h2-control-enhanced  
 **Older full development diary:** [docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md) (57 KB historical archive; early claims of “planning-only” are OBSOLETE)  
@@ -11,6 +11,12 @@
 > The owner wants this file to be detailed enough that a human developer or future assistant with **only this repo and these notes** understands the purpose, chronology, code, register mapping, tests, successful live observations, unresolved issues, installation, safety constraints, and next actions. Do not delete or hollow out this handover. Keep it current whenever changing actual features.
 >
 > **Brand spelling preference:** call the SAJ mobile application **elekeeper** (lowercase) in all new messages and UI. Older archive entries may use the old capitalization.
+
+## v0.5.29 — Preserved dashboard design and release preparation (2026-12-25)
+
+The user-approved design checkpoint is `1cb4baa84a90a317c473133f73acac17cff1bd32` on `checkpoint/2026-12-25-v0.5.29`. The release keeps the live energy diagram, forecast layout and power-history design, all five series legend switches, zoom/pan/inspect interactions and separate SOC percent axis. Versioned frontend registration, exact previous-layout migration and async interval wrappers were corrected for release. The existing read-only monitor, entity IDs, Recorder history and existing guarded inverter write paths remain unchanged. VPP is rehearsal-only.
+
+Field observation on the owner's installation: a manually scheduled evening discharge started and returned to outside-window self-consumption after expiry. This one test does not confirm the cause of the observed power ceiling, the SAPN export envelope, or automatic VPP dispatch safety. No new register addresses, export-limit changes or automatic device writes were introduced. Offline regression tests cover the chart legend/SOC behavior and the versioned migration and scheduler wiring; hardware validation remains installation-specific.
 
 ## v0.5.24 — Durable VPP no-write watchdog rehearsal & crash recovery (2026-11-02)
 
