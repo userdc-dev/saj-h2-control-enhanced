@@ -217,36 +217,39 @@ async function main(){
   assert.ok(live.textContent.includes("Charging"));
   assert.ok(live.textContent.includes("Battery · 99%"));
   const labels=findAll(live,"text");
-  assert.equal(labels.find(n=>n.textContent==="Grid").getAttribute("x"),"58");
-  assert.equal(labels.find(n=>n.textContent==="Home").getAttribute("x"),"302");
+  assert.equal(labels.find(n=>n.textContent==="Grid").getAttribute("x"),"74");
+  assert.equal(labels.find(n=>n.textContent==="Home").getAttribute("x"),"386");
   const moving=root=>findAll(root,"path").filter(n=>n.className==="sajFlowMoving");
   assert.equal(moving(live).length,3,"idle grid does not animate");
   const sample={solar:0,home:1500,battery:500,soc:50,gridImport:1000,gridExport:0};
-  const importing=card._livePowerFlow(sample);
+  const importing=card._livePowerFlow(sample,{}, {});
   assert.ok(importing.textContent.includes("Import*"));
   assert.ok(importing.textContent.includes("Discharging"));
-  assert.equal(moving(importing).find(n=>n.getAttribute("d")==="M180 187 V238").style.animationDirection,"reverse");
-  const exporting=card._livePowerFlow({...sample,gridImport:0,gridExport:500});
-  assert.equal(moving(exporting).find(n=>n.getAttribute("d")==="M112 165 H158").style.animationDirection,"reverse");
-  const missing=card._livePowerFlow({solar:null,home:null,battery:null,soc:null,gridImport:null,gridExport:null});
+  assert.equal(moving(importing).find(n=>n.getAttribute("d")==="M230 232 V298").style.animationDirection,"reverse");
+  const exporting=card._livePowerFlow({...sample,gridImport:0,gridExport:500},{},{});
+  assert.equal(moving(exporting).find(n=>n.getAttribute("d")==="M144 210 H208").style.animationDirection,"reverse");
+  const missing=card._livePowerFlow({solar:null,home:null,battery:null,soc:null,gridImport:null,gridExport:null},{},{});
   assert.equal(moving(missing).length,0);
   assert.ok(missing.textContent.includes("Unavailable"));
-  const daily=find(energy,"flowDailyTotals");
-  assert.ok(daily,"Live energy includes a daily cumulative row");
-  assert.equal(daily.children.length,5,"five cells align with five power columns");
-  assert.ok(daily.children[0].textContent.includes("15.26 kWh"));
-  assert.ok(daily.children[1].textContent.includes("4.86 kWh"));
-  assert.ok(daily.children[2].textContent.includes("9.86 kWh"));
-  assert.ok(daily.children[2].textContent.includes("0.42 kWh"));
-  assert.ok(daily.children[3].textContent.includes("0.03 kWh"));
-  assert.ok(daily.children[3].textContent.includes("0.20 kWh"));
-  assert.ok(daily.children[4].textContent.includes("40.00 kWh"),
-    "forecast-by-now is today's forecast minus remaining, NOT actual solar");
-  assert.ok(energy.textContent.includes("0 W")||energy.textContent.includes("0 W"),
-    "live power values remain in W independently of kWh row");
+  assert.ok(!find(energy,"flowTable"),"duplicate table removed");
+  for(const label of ["Generated today: 15.26 kWh","Used today: 4.86 kWh","Charged: 9.86 kWh","Discharged: 0.42 kWh","Imported: 0.03 kWh","Exported: 0.20 kWh"])
+    assert.ok(live.textContent.includes(label),label);
+  const tiles=findAll(energy,"button").filter(n=>n.className==="forecastStat");
+  assert.equal(tiles.length,4);
+  assert.ok(tiles[3].textContent.includes("40.00 kWh"));
+  const originalGo=card._goPage;
+  let page;
+  card._goPage=p=>{page=p;};
+  for(const [i,period] of ["Today","Remaining today","Tomorrow","Today"].entries()){
+    tiles[i].listeners.click();
+    assert.equal(page,"forecast");
+    assert.equal(card._forecastPeriod,period);
+  }
+  card._goPage=originalGo;
+  assert.ok(energy.textContent.includes("0 W"));
   delete states["sensor.saj_h2_safe_monitor_battery_discharge_today"];
   const absent=card._energyOverview();
-  assert.ok(find(absent,"flowDailyTotals").children[2].textContent.includes("—"),
+  assert.ok(find(absent,"livePowerFlow").textContent.includes("Discharged: —"),
     "missing energy sensor must not be silently shown as zero");
   states["sensor.saj_h2_safe_monitor_battery_discharge_today"]={
     entity_id:"sensor.saj_h2_safe_monitor_battery_discharge_today",
