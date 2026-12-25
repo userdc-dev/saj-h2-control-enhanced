@@ -671,9 +671,9 @@ async function main(){
   if(fs.existsSync(chrome)){
     const {execFileSync}=require("node:child_process");
     const fixture=require("node:url").pathToFileURL(path.join(__dirname,"history_chart_browser.html"));
-    const result=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking",
+    const result=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--log-level=3",
       "--dump-dom",fixture.href],{encoding:"utf8",timeout:30000});
-    assert.match(result,/<body>HISTORY_BROWSER_OK<\/body>/,result.slice(-1200));
+    assert.match(result,/<body>\s*HISTORY_BROWSER_OK\s*<\/body>/,result.slice(-1200));
     console.log("Chrome history SVG test at 1450px and 360px OK");
   }
   console.log("Frontend smoke: guide copy, compact costs, forecast pointer/touch/keyboard and bars OK");

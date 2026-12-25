@@ -45,6 +45,15 @@ try {
     fire("pointerdown",.55,1,true);fire("pointerdown",.75,2,true);
     fire("pointermove",.45,1,true);fire("pointermove",.85,2,true);
     check(.325,.825);
+    fire("pointerup",.45,1,true);fire("pointerup",.85,2,true);
+    reset.click();
+    fire("dblclick",.98);check(.7,1);
+    fire("dblclick",.2);check(0,1);
+    for(let i=0;i<2;i++){
+      fire("pointerdown",.04,1,true);
+      fire("pointerup",.04,1,true);
+    }
+    check(0,.3);
     card.remove();
   }
   document.body.textContent="HISTORY_BROWSER_OK";
