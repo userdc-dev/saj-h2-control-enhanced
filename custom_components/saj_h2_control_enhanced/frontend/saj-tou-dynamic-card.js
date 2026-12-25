@@ -2509,6 +2509,45 @@ class SajTOUDynamicCard extends HTMLElement {
   }
   getCardSize() {return 7;}
   getStubConfig() {return {};}
+
+  _livePowerFlow(values){
+    const box=el("div","livePowerFlow");
+    const {solar,home,battery,soc,gridImport:imp,gridExport:exp}=values;
+    const grid=imp===null||exp===null?null:imp-exp;
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 360 330");
+    svg.setAttribute("role","img");
+    svg.setAttribute("aria-label","Instantaneous solar, grid, home and battery power. Grid direction provisional.");
+    const make=(tag,attrs={},label)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n;};
+    const line=(d,power,color,reverse=false)=>{
+      make("path",{d,fill:"none",stroke:color,"stroke-width":2,opacity:.28});
+      if(power===null||Math.abs(power)<=15)return;
+      const p=make("path",{d,fill:"none",stroke:color,"stroke-width":3,"stroke-dasharray":"5 9","stroke-linecap":"round",class:"sajFlowMoving"});
+      p.style.animationDuration=Math.max(.35,2.2/(1+Math.abs(power)/1800))+"s";
+      p.style.animationDirection=reverse?"reverse":"normal";
+    };
+    const label=(x,y,t,size=12,color="currentColor",weight="normal")=>make("text",{x,y,fill:color,"font-size":size,"font-weight":weight,"text-anchor":"middle"},t);
+    const node=(x,y,color,name,power,status,icon)=>{
+      make("rect",{x:x-54,y:y-43,width:108,height:86,rx:13,fill:color,"fill-opacity":.08,stroke:color,"stroke-opacity":.6});
+      make("path",{d:icon,transform:"translate("+x+" "+(y-24)+")",stroke:color,"stroke-width":1.8,fill:"none","stroke-linejoin":"round","stroke-linecap":"round"});
+      label(x,y+1,name,12);label(x,y+19,fmtPower(power),16,color,"bold");label(x,y+34,status,10);
+    };
+    const yellow="#d49b00",purple="#9474d9",blue="#328bd0",green="#259b62";
+    line("M180 92 V143",solar,yellow);
+    line("M112 165 H158",grid,purple,grid!==null&&grid<0);
+    line("M202 165 H248",home,blue);
+    line("M180 187 V238",battery,green,battery!==null&&battery>0);
+    node(180,49,yellow,"Solar PV",solar,solar===null?"Unavailable":solar>15?"Generating":"Idle","M-17 8 L-12 -10 H12 L17 8 Z M-14 -1 H14 M-5 -10 L-6 8 M5 -10 L6 8 M0 8 V13 M-8 13 H8");
+    node(58,165,purple,"Grid",grid,grid===null?"Unavailable":grid>15?"Import*":grid< -15?"Export*":"Idle","M-13 13 L0 -15 L13 13 M-8 2 H8 M-12 -5 H12 M-8 2 L13 13 M8 2 L-13 13");
+    node(302,165,blue,"Home",home,home===null?"Unavailable":"Consumption","M-15 0 L0 -13 L15 0 M-11 -3 V12 H11 V-3 M-3 12 V3 H3 V12");
+    node(180,281,green,"Battery"+(soc===null?"":" · "+soc.toFixed(0)+"%"),battery,battery===null?"Unavailable":battery>15?"Discharging":battery< -15?"Charging":"Idle","M-17 -8 H15 V8 H-17 Z M15 -3 H19 V3 H15 M-12 0 H10");
+    make("circle",{cx:180,cy:165,r:22,fill:"var(--card-background-color, #fff)",stroke:"var(--divider-color, #999)","stroke-width":2});
+    make("path",{d:"M167 165 Q173 151 180 165 T193 165",fill:"none",stroke:"currentColor","stroke-width":2});
+    label(180,207,"SAJ H2",11);
+    const style=el("style",null,".livePowerFlow{margin:12px 0;text-align:center}.livePowerFlow svg{display:block;width:100%;max-width:540px;margin:auto;overflow:visible}.sajFlowMoving{animation:sajLiveFlow 1s linear infinite}@keyframes sajLiveFlow{to{stroke-dashoffset:-28}}@media(prefers-reduced-motion:reduce){.sajFlowMoving{animation:none}}");
+    add(box,style,el("h3",null,"Live Power Flow"),svg,el("div","muted","Instantaneous power · *Grid direction provisional"));
+    return box;
+  }
   _energyOverview(){
     const hass=this._hass;
     const panel=el("section","energyOverview");
@@ -2554,6 +2593,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const gridStatus=imp!==null&&imp>15?"Import":
       exp!==null&&exp>15?"Export":
       imp!==null&&exp!==null?"No net exchange":"Direction not available";
+    add(panel,this._livePowerFlow(values));
     const tableWrap=el("div","flowScroll");
     const table=el("table","flowTable");
     const head=el("thead");
