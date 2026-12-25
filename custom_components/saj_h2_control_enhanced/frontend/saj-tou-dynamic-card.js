@@ -2518,7 +2518,7 @@ class SajTOUDynamicCard extends HTMLElement {
     svg.setAttribute("viewBox","0 0 360 330");
     svg.setAttribute("role","img");
     svg.setAttribute("aria-label","Instantaneous solar, grid, home and battery power. Grid direction provisional.");
-    const make=(tag,attrs={},label)=>{const n=document.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n;};
+    const make=(tag,attrs={},label)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n;};
     const line=(d,power,color,reverse=false)=>{
       make("path",{d,fill:"none",stroke:color,"stroke-width":2,opacity:.28});
       if(power===null||Math.abs(power)<=15)return;
