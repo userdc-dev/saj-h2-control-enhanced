@@ -1,3 +1,9 @@
+## v0.5.31 — Service selector and TOU conflict safety fix
+
+- Correct both VPP duration selectors to use string-valued YAML options, matching Home Assistant's service selector schema. Backend duration validation still accepts only 5, 10 or 60 minutes.
+- Reject overlapping charge and discharge periods on a shared weekday before any schedule writes or temporary mode switch; adjacent windows and different weekdays remain supported.
+- Preserve existing dashboard design, all graph series, legacy dashboard retirement, sensors, forecast learning, and async watchdog fixes. No new inverter commands or live VPP activation.
+
 ## v0.5.30 — Retire legacy SAJ Energy dashboard (opt-in offline migration)
 
 - Preserve v0.5.29 design and all five history legend switches. Upgrade only exact generated dashboard layouts from v0.5.28/v0.5.29.

@@ -8,7 +8,8 @@ OLD_VIEW_TITLE = "Time of Use"
 NEW_VIEW_TITLE = "SAJ H2 Control"
 DASHBOARD_TITLE = "SAJ TOU Control"
 CARD_TYPE = "custom:saj-tou-dynamic-card"
-MANAGED_TYPE = "custom:saj-h2-control-v0530"
+MANAGED_TYPE = "custom:saj-h2-control-v0531"
+RECENT_PREVIOUS_TYPE = "custom:saj-h2-control-v0530"
 LATEST_PREVIOUS_TYPE = "custom:saj-h2-control-v0529"
 PREVIOUS_MANAGED_TYPE = "custom:saj-h2-control-v0528"
 
@@ -63,4 +64,7 @@ def migrate_generated_dashboard(config):
     if config == legacy:
         return generated_dashboard()
     view["cards"] = [{"type": LATEST_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": RECENT_PREVIOUS_TYPE}]
     return generated_dashboard() if config == legacy else None

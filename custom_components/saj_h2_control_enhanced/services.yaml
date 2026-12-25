@@ -36,11 +36,11 @@ start_vpp_safety_rehearsal:
         select:
           options:
             - label: 5 minutes
-              value: 5
+              value: "5"
             - label: 10 minutes
-              value: 10
+              value: "10"
             - label: 1 hour
-              value: 60
+              value: "60"
     confirmation:
       name: Confirm simulation ONLY
       description: >-
@@ -121,11 +121,11 @@ preview_vpp_dispatch:
         select:
           options:
             - label: 5 minutes
-              value: 5
+              value: "5"
             - label: 10 minutes
-              value: 10
+              value: "10"
             - label: 1 hour
-              value: 60
+              value: "60"
     entry_id:
       name: Optional control integration entry ID
       required: false

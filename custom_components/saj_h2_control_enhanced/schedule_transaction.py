@@ -192,9 +192,18 @@ def build_plan(snapshot, *, expected_charge, expected_discharge,
             "elekeeper/another controller changed discharge schedules; reload draft")
 
     charge=list(charge0);discharge=list(discharge0)
+    charge_rows=_desired_rows(proposed_charge)
+    discharge_rows=_desired_rows(proposed_discharge)
+    # Opposite directions cannot be active at the same time on a shared day.
+    # Validate before any Modbus write (including a temporary mode pause).
+    for ch in charge_rows:
+        for dis in discharge_rows:
+            if ch[3]&dis[3] and ch[1]<dis[2] and dis[1]<ch[2]:
+                raise ScheduleTransactionError(
+                    f"Charge slot {ch[0]} overlaps discharge slot {dis[0]} on a shared weekday")
     specs=(
-        ("charge",_desired_rows(proposed_charge),charge,BASE_CHARGE),
-        ("discharge",_desired_rows(proposed_discharge),discharge,BASE_DISCHARGE),
+        ("charge",charge_rows,charge,BASE_CHARGE),
+        ("discharge",discharge_rows,discharge,BASE_DISCHARGE),
     )
     steps=[]
     for direction,rows,words,base in specs:

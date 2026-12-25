@@ -205,6 +205,35 @@ class FullScheduleTests(unittest.TestCase):
             self.assertEqual(fake.writes,[])
         asyncio.run(run())
 
+    def test_cross_direction_overlap_blocked_before_any_write(self):
+        async def run():
+            fake=FakeModbus(mode=1)
+            data=inputs()
+            data["proposed_charge"][0].update(start="20:15",end="20:25",days=["Fri","Sat"])
+            data["proposed_discharge"][0].update(start="20:20",end="20:30",days=["Fri"])
+            with self.assertRaisesRegex(engine.ScheduleTransactionError,
+                                         "Charge slot 1 overlaps discharge slot 1"):
+                await engine.execute_plan(
+                    host="127.0.0.1",port=502,confirmation=engine.CONFIRM_PHRASE,
+                    device_model="H2-10K-S3-A",control_firmware="v2.018",
+                    transport=lambda *a,**k:fake,sleep=no_wait,**data)
+            self.assertEqual(fake.writes,[])
+            self.assertEqual(fake.registers[0x3647],1)
+        asyncio.run(run())
+
+    def test_adjacent_opposite_directions_and_different_days_allowed(self):
+        async def run():
+            fake=FakeModbus()
+            data=inputs()
+            data["proposed_charge"][0].update(start="20:15",end="20:20",days=["Fri"])
+            snap=await engine.read_full(fake)
+            for start,end,days in [("20:20","20:30",["Fri"]),
+                                   ("20:15","20:20",["Thu"])]:
+                data["proposed_discharge"][0].update(start=start,end=end,days=days)
+                self.assertGreater(engine.build_plan(snap,**data).changes,0)
+            self.assertEqual(fake.writes,[])
+        asyncio.run(run())
+
     def test_partial_write_failure_no_retry(self):
         async def run():
             fake=FakeModbus(fail_at=2)

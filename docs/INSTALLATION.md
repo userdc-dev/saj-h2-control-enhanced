@@ -98,9 +98,9 @@ After an update and restart, reopen **SAJ TOU Control → Energy → Historic Da
 
 On Docker, check the actual container with `docker exec homeassistant cat /config/custom_components/saj_h2_control_enhanced/manifest.json`. The version should match the graph subtitle. To pin the installer's archive to a particular build, set `SAJ_COMMIT` to its full 40-character commit SHA when running that same commit's installer. The script verifies the copied frontend files before reporting success.
 
-If the versions differ, try a fresh private browser window. In the browser network panel look for `/saj-h2-tou/v0530/saj-tou-dynamic-card.js` for v0.5.30. If this URL fails after restart, review integration startup logs. If it loads, check whether an older dashboard resource also registers the legacy card. There is no need to delete integrations, clear Recorder history, or edit files in .storage.
+If the versions differ, try a fresh private browser window. In the browser network panel look for `/saj-h2-tou/v0531/saj-tou-dynamic-card.js` for v0.5.31. If this URL fails after restart, review integration startup logs. If it loads, check whether an older dashboard resource also registers the legacy card. There is no need to delete integrations, clear Recorder history, or edit files in .storage.
 
-The default SAJ dashboard uses `custom:saj-h2-control-v0530`. Only exact historical single-panel layouts and the unmodified v0.5.28/v0.5.29 generated layouts migrate. The old `custom:saj-tou-dynamic-card` alias remains supported. If your dashboard is customised and an old resource owns that alias, change only the affected card's type to the current name in the dashboard editor. If rolling back to v0.5.28, restore `custom:saj-h2-control-v0528`; for earlier releases, restore the legacy type in the editor.
+The default SAJ dashboard uses `custom:saj-h2-control-v0531`. Only exact historical single-panel layouts and the unmodified v0.5.28/v0.5.29/v0.5.30 generated layouts migrate. The old `custom:saj-tou-dynamic-card` alias remains supported. If your dashboard is customised and an old resource owns that alias, change only the affected card's type to the current name in the dashboard editor. If rolling back to v0.5.28, restore `custom:saj-h2-control-v0528`; for earlier releases, restore the legacy type in the editor.
 
 
 ## Retiring the legacy SAJ Energy dashboard
