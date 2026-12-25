@@ -2785,10 +2785,9 @@ class SajTOUDynamicCard extends HTMLElement {
     const panel=el("section","energyOverview");
     const header=el("div","flowTop");
     const energyHeading=el("div","energyHeading");
-    const cadence=el("span","energyCadence","↻ Updates ~10 sec (default)");
+    const cadence=el("span","energyCadence","↻ Updates ~10 sec");
     cadence.title="SAJ Safe Monitor live polling defaults to 10 seconds and can be changed in integration options. Solar forecasts refresh on a separate schedule.";
     add(energyHeading,el("h3",null,"Live energy"),
-      el("div","muted","Solar · Home · Battery · Grid · Forecast"),
       cadence);
     const openForecast=el("button","forecastLink","Forecast details ›");
     openForecast.title="Open detailed solar forecast and system settings inside this dashboard";
