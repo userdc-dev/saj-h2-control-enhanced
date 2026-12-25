@@ -266,6 +266,13 @@ const CSS = [
   ".forecastStat{border:1px solid var(--divider-color,#555);border-radius:10px;padding:12px;background:var(--secondary-background-color,transparent)}",
   ".forecastStat[aria-pressed=true]{border-color:var(--primary-color);box-shadow:inset 0 0 0 1px var(--primary-color)}",
   ".forecastStat b{display:block;font-size:19px;margin-top:7px}",
+  ".forecastColumnFrame{display:flex;gap:8px;margin:12px 0}",
+  ".forecastColumnAxis{height:220px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--secondary-text-color);text-align:right}",
+  ".forecastColumnScroll{flex:1;min-width:0;overflow-x:auto}",
+  ".forecastColumns{display:flex;gap:4px;background:repeating-linear-gradient(to bottom,var(--divider-color) 0 1px,transparent 1px 55px);background-size:100% 220px;background-repeat:no-repeat}",
+  ".forecastDay.forecastColumn{display:flex;flex:1;min-width:36px;flex-direction:column;gap:6px;padding:0;text-align:center;font-size:11px}",
+  ".forecastColumnTrack{height:220px;width:100%;display:flex;align-items:flex-end;justify-content:center}",
+  ".forecastColumnTrack .forecastFill{width:65%;max-width:70px;border-radius:5px 5px 0 0}",
   ".forecastDays{display:grid;gap:9px;margin:12px 0 18px}",
   ".forecastDay{border-radius:6px;padding:6px;cursor:crosshair}",
   ".forecastDay:focus-visible,.forecastDay:hover{background:rgba(128,128,128,.08);outline:1px solid var(--divider-color,#666)}",
@@ -1362,6 +1369,30 @@ class SajTOUDynamicCard extends HTMLElement {
               {count:6,watts:440,azimuth:299,tilt:25}],
       efficiency:87,ac_limit_kw:10,configured:false};
   }
+  _forecastColumns(points,title){
+    const panel=el("section","forecastHistory");
+    add(panel,el("h4",null,title+" (kWh)"));
+    const valid=points.filter(p=>typeof p.kwh==="number"&&Number.isFinite(p.kwh)&&p.kwh>=0);
+    if(!valid.length){add(panel,el("p","muted","Forecast unavailable."));return panel;}
+    const max=Math.max(1,...valid.map(p=>p.kwh));
+    const step=Math.pow(10,Math.floor(Math.log10(max/4)));
+    const ceiling=Math.ceil(max/(step*4))*step*4;
+    const frame=el("div","forecastColumnFrame"),axis=el("div","forecastColumnAxis");
+    for(let i=4;i>=0;i--)axis.append(el("span",null,Number((ceiling*i/4).toPrecision(4))+""));
+    const scroll=el("div","forecastColumnScroll"),plot=el("div","forecastColumns");
+    plot.style.minWidth=Math.max(0,valid.length*44)+"px";
+    const tip=el("div","forecastBarTooltip");
+    tip.textContent="Hover, tap or focus a bar for its predicted energy.";
+    for(const p of valid){
+      const row=el("div","forecastDay forecastColumn");
+      const track=el("div","forecastColumnTrack"),fill=el("div","forecastFill");
+      fill.style.height=100*p.kwh/ceiling+"%";
+      track.append(fill);add(row,track,el("span",null,p.label));
+      this._bindForecastBar(row,tip,"Forecast for "+p.label+": "+p.kwh.toFixed(2)+" kWh");
+      plot.append(row);
+    }
+    scroll.append(plot);add(frame,axis,scroll);add(panel,frame,tip);return panel;
+  }
   _forecastPage(){
     const section=el("section");
     const header=el("div","forecastHeader");
@@ -1399,46 +1430,23 @@ class SajTOUDynamicCard extends HTMLElement {
     add(toolbar,el("h3",null,"Solar generation"),selector);add(graph,toolbar);
     if(mode==="Today")add(graph,this._actualProjectedChart(hourly));
     else if(mode==="Next seven days"){
-    const daily=Array.isArray(data.daily)?data.daily:[];
-    const days=el("div","forecastDays");
-    const dayTooltip=el("div","forecastBarTooltip");
-    dayTooltip.textContent="Hover, tap or focus a day for its predicted solar energy.";
-    const max=Math.max(1,...daily.map(d=>Number(d.kwh)||0));
-    for(const day of daily){
-      const row=el("div","forecastDay");
-      const date=new Date(day.date+"T12:00:00");
-      const name=Number.isNaN(date.getTime())?day.date:
-        date.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
-      const track=el("div","forecastTrack");
-      const fill=el("div","forecastFill");
-      fill.style.width=Math.max(0,Math.min(100,(Number(day.kwh)||0)/max*100))+"%";
-      track.append(fill);
-      add(row,el("span",null,name),track,
-        el("strong",null,fmtEnergy(Number(day.kwh)||0)));
-      this._bindForecastBar(row,dayTooltip,
-        "Forecast for "+name+": "+(Number(day.kwh)||0).toFixed(2)+" kWh"+
-        " · estimate, not measured production");
-      days.append(row);
-    }
-    if(!daily.length)add(days,el("p","muted","Forecast pending weather service response."));
-    add(graph,days,dayTooltip);
-
+      const daily=Array.isArray(data.daily)?data.daily:[];
+      add(graph,this._forecastColumns(daily.map(d=>({
+        label:new Date(d.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric"}),
+        kwh:d.kwh
+      })),"Daily forecast"));
     }else if(mode==="Tomorrow"){
-      add(graph,el("h3",null,"Tomorrow · Predicted energy"),el("p",null,typeof data.tomorrow==="number"?fmtEnergy(data.tomorrow):"Forecast unavailable"),el("p","muted","Hourly forecast for tomorrow is not available."));
+      const hours=Array.isArray(data.hourly_tomorrow)?data.hourly_tomorrow:[];
+      add(graph,this._forecastColumns(hours.length?hours.map(h=>({label:h.hour,kwh:h.kwh})):
+        [{label:"Tomorrow",kwh:data.tomorrow}],"Tomorrow · Predicted energy"));
+      if(!hours.length)add(graph,el("p","muted","Daily total only; hourly forecast for tomorrow is unavailable."));
     }else{
-      add(graph,el("h3",null,"Remaining today · Predicted energy"),el("p",null,typeof data.remaining_today==="number"?fmtEnergy(data.remaining_today):"Forecast unavailable"));
       const now=new Date(),hour=now.getHours(),fraction=1-(now.getMinutes()*60+now.getSeconds())/3600;
       const periods=hourly.filter(h=>Number(String(h.hour).slice(0,2))>=hour);
-      const peak=Math.max(1,...periods.map(h=>Number(h.kwh)||0));
-      const bars=el("div","forecastDays"),tip=el("div","forecastBarTooltip");
-      for(const h of periods){
-        const kwh=Math.max(0,Number(h.kwh)||0)*(Number(String(h.hour).slice(0,2))===hour?fraction:1);
-        const row=el("div","forecastDay"),track=el("div","forecastTrack"),fill=el("div","forecastFill");
-        fill.style.width=100*kwh/peak+"%";track.append(fill);
-        add(row,el("span",null,h.hour),track,el("strong",null,fmtEnergy(kwh)));
-        this._bindForecastBar(row,tip,"Estimated remaining energy: "+fmtEnergy(kwh));bars.append(row);
-      }
-      add(graph,bars,tip,el("p","muted","Current hour prorated by elapsed time; hourly estimates may differ from the remaining-day total."));
+      add(graph,this._forecastColumns(periods.map(h=>({label:h.hour,
+        kwh:Number(h.kwh)*(Number(String(h.hour).slice(0,2))===hour?fraction:1)})),
+        "Remaining today · Hourly predicted energy"));
+      add(graph,el("p","muted","Current hour prorated by elapsed time; hourly estimates may differ from the remaining-day total."));
     }
     add(section,graph);
     if(data.updated)add(section,el("p","muted",
