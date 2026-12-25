@@ -369,7 +369,23 @@ async function main(){
   assert.equal(zoomButtons[0].disabled,false);
   assert.equal(zoomButtons[1].disabled,false);
   assert.equal(zoomButtons[2].disabled,false);
-  zoomButtons[2].listeners.click();
+  zoomButtons[1].listeners.click();
+  const afterZoomOutSvg=find(card.shadowRoot,"historySvg");
+  const afterZoomOutSpan=Number(afterZoomOutSvg.getAttribute("data-view-end"))-
+    Number(afterZoomOutSvg.getAttribute("data-view-start"));
+  assert.ok(afterZoomOutSpan>zoomEnd-zoomStart,
+    "mobile Zoom Out must increase the visible interval");
+  const zoomInAgain=findAll(card.shadowRoot,"button")
+    .find(b=>b.getAttribute("aria-label")==="Zoom in on historic graph");
+  zoomInAgain.listeners.click();
+  const afterZoomInSvg=find(card.shadowRoot,"historySvg");
+  const afterZoomInSpan=Number(afterZoomInSvg.getAttribute("data-view-end"))-
+    Number(afterZoomInSvg.getAttribute("data-view-start"));
+  assert.ok(afterZoomInSpan<afterZoomOutSpan,
+    "mobile Zoom In must narrow the interval");
+  const resetButton=findAll(card.shadowRoot,"button")
+    .find(b=>b.getAttribute("aria-label")==="Reset historic graph zoom");
+  resetButton.listeners.click();
   const resetSvg=find(card.shadowRoot,"historySvg");
   assert.equal(card._historyViewport,null,"reset returns to full time window");
   assert.ok(Number(resetSvg.getAttribute("data-y-high-kw"))>=12,
