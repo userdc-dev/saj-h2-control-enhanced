@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -12,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "scripts" / "install.sh"
 
 
+@unittest.skipUnless(os.name == 'posix' and shutil.which('bash'),
+                     'Linux installer requires a POSIX shell; exercised by Linux CI')
 class SingleRepositoryInstallTests(unittest.TestCase):
     def test_install_upgrade_and_preserve_existing_monitor(self):
         with tempfile.TemporaryDirectory(prefix="saj-installer-") as folder:
@@ -39,6 +42,10 @@ class SingleRepositoryInstallTests(unittest.TestCase):
             for name in ("const.py", "sensor.py", "solar_forecast.py",
                          "solar_model.py"):
                 (safe_src / name).write_text("# bundled monitor component\n")
+
+            (source_repo / "scripts").mkdir()
+            (source_repo / "scripts/retire_legacy_dashboard.py").write_bytes(
+                (ROOT / "scripts/retire_legacy_dashboard.py").read_bytes())
 
             tar_path = root / "one-repo.tar.gz"
             with tarfile.open(tar_path, "w:gz") as archive:
@@ -108,6 +115,19 @@ class SingleRepositoryInstallTests(unittest.TestCase):
             self.assertEqual((safe / "code.txt").read_text(),
                              "DO NOT CHANGE EXISTING SAFE MONITOR\n")
             self.assertEqual(len(calls.read_text().splitlines()), 3)
+
+            # Explicit migration refuses a live/unknown HA state.
+            env.pop("SAJ_HA_STOPPED", None)
+            with self.assertRaises(subprocess.CalledProcessError):
+                install("--retire-legacy-dashboard")
+            legacy_frontend = safe / "frontend_setup.py"
+            legacy_frontend.write_bytes((ROOT / "tests/fixtures/legacy_frontend_setup.txt").read_bytes())
+            env["SAJ_HA_STOPPED"] = "1"
+            retired = install("--retire-legacy-dashboard")
+            self.assertIn("Retired legacy SAJ Energy dashboard", retired.stdout)
+            self.assertIn("Retired by SAJ H2 Control Enhanced", legacy_frontend.read_text())
+            self.assertEqual((safe / "code.txt").read_text(), "DO NOT CHANGE EXISTING SAFE MONITOR\n")
+            env.pop("SAJ_HA_STOPPED")
 
             # Pin a specific build even if the branch archive is stale.
             env["SAJ_COMMIT"] = "a" * 40

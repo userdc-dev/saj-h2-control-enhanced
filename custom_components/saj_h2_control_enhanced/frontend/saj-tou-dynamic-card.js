@@ -7,7 +7,7 @@
 // Browser custom elements are first-registration-wins. A legacy resource can
 // load before the integration's current URL, so the generated dashboard uses
 // a build-specific name. Keep manual cards working under the original alias.
-const CARD_VERSION = "0.5.29";
+const CARD_VERSION = "0.5.31";
 const TAG = "saj-h2-control-v"+CARD_VERSION.replaceAll(".","");
 const LEGACY_TAG = "saj-tou-dynamic-card";
 if (customElements.get(TAG)) return;
@@ -395,6 +395,7 @@ const CSS = [
   "@media(max-width:650px){.liveHistory{padding:12px}.historyToggle{padding:6px 8px}.liveHistory .historyLegend{gap:6px}}",
   ".historySvg{touch-action:pan-y;cursor:crosshair;outline-offset:3px}",
   ".liveHistory .historySvg{height:clamp(250px,30vw,390px);user-select:none;-webkit-user-select:none}",
+  ".actualForecast .forecastSvg{height:clamp(250px,30vw,310px);user-select:none;-webkit-user-select:none}",
   ".historyRail{position:relative;margin:4px 38px 12px;height:28px;cursor:pointer;touch-action:pan-y;user-select:none;--accent:var(--primary-color,#03a9f4)}",
   ".historyRail:before{content:'';position:absolute;inset:10px 0;background:var(--divider-color,#555);border-radius:6px}",
   ".historyBand{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}",
@@ -3162,6 +3163,7 @@ class SajTOUDynamicCard extends HTMLElement {
       if(draft.changed && !window.confirm("Discard unsaved schedule changes and reload inverter settings?"))return;
       this._drafts.set(group.id,cloneDraft(group));
       this._schedulePlan=null;this._schedulePlanKey="";this._schedulePreview.clear();
+      this._scheduleWriteFeedback="";this._scheduleWriteError=false;
       this.render();
     });
     const save=el("button","primaryAction",
@@ -3711,7 +3713,7 @@ class SajTOUDynamicCard extends HTMLElement {
       this._scheduleWriteFeedback=plan.register_writes_required+
         " changed registers planned. No settings changed. "+
         (plan.register_writes_required?
-          "Apply is enabled only in Self-consumption mode.":"Already matches inverter.");
+          "Time-of-Use will be paused during edits and restored after verification.":"Already matches inverter.");
       this._scheduleWriteError=false;
     } catch(err) {
       this._schedulePlan=null;

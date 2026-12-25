@@ -1,3 +1,19 @@
+## v0.5.31 — Service selector and TOU conflict safety fix
+
+- Field verification follow-up: keep the mobile forecast graph at a readable height; clear obsolete schedule errors when discarding drafts; correct the TOU pause/restore validation message.
+- Normalize schedule transport failures into actionable manual-review errors, log interrupted/cancelled write attempts without retries or restoration, and reject malformed weekday data cleanly.
+- Add real-browser all-tab/editor regressions at 360/1450 px, additional simulated transaction failures, Linux/Windows CI and LF packaging rules. Full hardware write verification remains approval-gated.
+- Correct both VPP duration selectors to use string-valued YAML options, matching Home Assistant's service selector schema. Backend duration validation still accepts only 5, 10 or 60 minutes.
+- Reject overlapping charge and discharge periods on a shared weekday before any schedule writes or temporary mode switch; adjacent windows and different weekdays remain supported.
+- Preserve existing dashboard design, all graph series, legacy dashboard retirement, sensors, forecast learning, and async watchdog fixes. No new inverter commands or live VPP activation.
+
+## v0.5.30 — Retire legacy SAJ Energy dashboard (opt-in offline migration)
+
+- Preserve v0.5.29 design and all five history legend switches. Upgrade only exact generated dashboard layouts from v0.5.28/v0.5.29.
+- Add `--retire-legacy-dashboard`: with HA stopped, back up affected files, disable the known legacy standalone dashboard creation function and remove only the original `saj-safe-monitor` dashboard route record. Preserve the backed-up original layout and all other dashboard records/resources; reject customized or unknown layouts/code.
+- Preserve existing monitor sensors, code, grid totals, forecast state, Recorder, TOU settings and inverter protections. No Modbus operations. Normal installation remains unchanged.
+- Add offline tests for idempotence, backup, exact-only migration, unknown/customized refusal and no recreation.
+
 ## v0.5.29 — Live energy and historic graph design (2026-12-25)
 
 - Preserve the approved live power-flow diagram, revised forecast tiles and historic graph. Solar, House, Battery, Grid and Battery SOC have independent legend switches; SOC uses a separate 0–100% axis and preserves explicit unavailable gaps. Zoom buttons, drag, pan, pinch, keyboard and actual sample inspection remain.

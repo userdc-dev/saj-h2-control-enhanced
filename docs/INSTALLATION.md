@@ -42,7 +42,7 @@ After Home Assistant restarts:
 4. Open the auto-created **SAJ TOU Control** sidebar dashboard (page title **SAJ H2 Control**).
 5. Check **Last verified**, read-only Live energy readings and current operating mode. Draft a schedule without saving to test UI controls. **Do not perform a live write simply to test installation.**
 
-**Important:** This is one GitHub repo / one script, but currently **two HA configuration entries**. They retain separate domains to avoid breaking previous data and automations. The control component does not change the read-only monitor's code or your original SAJ Energy dashboard.
+**Important:** This is one GitHub repo / one script, but currently **two HA configuration entries**. They retain separate domains to avoid breaking previous data and automations. Normal installs do not change the read-only monitor; the optional legacy dashboard retirement is documented below.
 
 ## 3. HACS / Marketplace option
 
@@ -62,7 +62,7 @@ The Costs & savings tab includes a **full time-of-use rate editor**, supporting 
 
 - In **Costs & savings**, configure your Peak/Off-peak/Solar sponge time windows, standard and special FiT periods, signed prices, daily supply and GST/other tax settings. Default prices are illustrative and not applied as real prices until confirmed.
 - In **Settings → Dashboards → Energy**, select the new human-readable sensor aliases for solar, grid and battery using the [Energy & Costs setup guide](ENERGY_AND_COSTS.md). Grid-energy totals are estimates from recorded signed power; verify polarity with a known import/export condition before using them.
-- The editable solar forecast learns gradually from qualified clear-sky hours; the read-only SAJ monitor and your original SAJ Energy dashboard are unchanged.
+- The editable solar forecast learns gradually from qualified clear-sky hours; read-only SAJ monitor sensors and learning data are unchanged.
 - If you configure Safe Monitor **after** the controller was already loaded, reload SAJ H2 Control Enhanced so it can attach its optional read-only energy accounting.
 
 ## 5. Check the result
@@ -98,6 +98,17 @@ After an update and restart, reopen **SAJ TOU Control → Energy → Historic Da
 
 On Docker, check the actual container with `docker exec homeassistant cat /config/custom_components/saj_h2_control_enhanced/manifest.json`. The version should match the graph subtitle. To pin the installer's archive to a particular build, set `SAJ_COMMIT` to its full 40-character commit SHA when running that same commit's installer. The script verifies the copied frontend files before reporting success.
 
-If the versions differ, try a fresh private browser window. In the browser network panel look for `/saj-h2-tou/v0529/saj-tou-dynamic-card.js` for v0.5.29. If this URL fails after restart, review integration startup logs. If it loads, check whether an older dashboard resource also registers the legacy card. There is no need to delete integrations, clear Recorder history, or edit files in .storage.
+If the versions differ, try a fresh private browser window. In the browser network panel look for `/saj-h2-tou/v0531/saj-tou-dynamic-card.js` for v0.5.31. If this URL fails after restart, review integration startup logs. If it loads, check whether an older dashboard resource also registers the legacy card. There is no need to delete integrations, clear Recorder history, or edit files in .storage.
 
-The default SAJ dashboard uses `custom:saj-h2-control-v0529`. Only exact historical single-panel layouts and the unmodified v0.5.28 generated layout migrate. The old `custom:saj-tou-dynamic-card` alias remains supported. If your dashboard is customised and an old resource owns that alias, change only the affected card's type to the current name in the dashboard editor. If rolling back to v0.5.28, restore `custom:saj-h2-control-v0528`; for earlier releases, restore the legacy type in the editor.
+The default SAJ dashboard uses `custom:saj-h2-control-v0531`. Only exact historical single-panel layouts and the unmodified v0.5.28/v0.5.29/v0.5.30 generated layouts migrate. The old `custom:saj-tou-dynamic-card` alias remains supported. If your dashboard is customised and an old resource owns that alias, change only the affected card's type to the current name in the dashboard editor. If rolling back to v0.5.28, restore `custom:saj-h2-control-v0528`; for earlier releases, restore the legacy type in the editor.
+
+
+## Retiring the legacy SAJ Energy dashboard
+
+Optional v0.5.30 migration for installations with the redundant SAJ Energy panel at `/saj-safe-monitor/monitor`. **Stop Home Assistant before running this command**; never edit live storage. Use the installer from the same pinned commit as the archive.
+
+```bash
+SAJ_HA_STOPPED=1 SAJ_COMMIT=<full-commit-sha> bash install.sh /path/to/homeassistant/config --retire-legacy-dashboard
+```
+
+The installer backs up the exact legacy dashboard index and layout, and disables only the recognized older monitor's dashboard creation function. The old layout remains on disk for recovery; its route is removed. It does not modify the TOU layout, other dashboards, resources, sensor code, Recorder or forecast storage. A customized legacy dashboard or unrecognized code is refused rather than overwritten. Restart HA normally; verify the SAJ Energy sidebar item is gone and SAJ TOU Control still displays live values and history. To restore, stop HA, restore the backed-up affected files from the reported directory, and restart. Normal installs do not retire the dashboard; no inverter settings are changed.

@@ -4,11 +4,13 @@
 
 > **New developer / AI assistant:** [READ THE COMPLETE DEVELOPER_HANDOFF.md FIRST](DEVELOPER_HANDOFF.md). The handover includes exact inverter registers, code architecture, real-vs-simulated testing evidence, safety gates, recovery steps, and outstanding requirements. The historical chronology is preserved in [the archive](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md).
 >
-> **Version in this README:** v0.5.29. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
+> **Version in this README:** v0.5.31. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
 
 **Versioning rule:** Keep iterative improvements in the pre-1.0 patch series (`0.5.6`, `0.5.7`, etc.) until the complete feature set is stable and hardware-verified. Reserve **v1.0.0** for the final release; do not prematurely claim stability with a major version bump.
 
 ## What this integration does
+
+- **v0.5.30 — Opt-in retirement of legacy SAJ Energy:** the stopped-HA installer migration removes only the exact old standalone dashboard route and prevents its known creation function from recreating it. Existing Safe Monitor entities, custom cards, Recorder, forecast learning and TOU dashboard remain. See [migration instructions](docs/INSTALLATION.md#retiring-the-legacy-saj-energy-dashboard).
 
 - **v0.5.29 — Live energy and historic graph design:** directional live power flow, solar forecast tiles, separate 0–100% battery SOC trace, all five individually switchable graph legends and existing zoom/pan/inspection controls. Recorder measurements and explicit unavailable SOC gaps remain distinct. Versioned card registration upgrades the exact previous generated dashboard without replacing custom layouts. Weekly forecast-learning and read-only VPP watchdog callbacks now await their work on Home Assistant's event loop. No changes to inverter writes, protection limits or live VPP dispatch. Offline tests are not hardware certification.
 
@@ -46,7 +48,7 @@ The integration is **not** a completed universal inverter controller: forced tim
 
 ## Non-negotiable boundaries
 
-- Preserve an already installed `saj_h2_safe` monitor and the owner's existing **SAJ Energy** dashboard. The bundled monitor code is kept in this repository; do not overwrite an existing monitor during an upgrade.
+- Preserve an already installed `saj_h2_safe` monitor. The opt-in offline legacy dashboard retirement changes only the recognized dashboard creation function and original standalone route; normal upgrades preserve monitor files.
 - Modbus operating modes **2** (Backup) and **3** (Off-grid/Passive) remain blocked. No writing battery protections, reserve SOC, inverter export limits, off-grid settings, or BMS registers.
 - No startup/background/automated writes. Always require an explicit user action. Standby must have a clear confirmation popup.
 - Do not automatically retry or rollback an uncertain/partially committed multi-register write.
@@ -99,7 +101,7 @@ For Home Assistant OS installations without host filesystem access, the controll
 
 ### Safety and updates
 
-The installer itself sends **no Modbus writes** and never changes saved inverter schedules, Home Assistant entities, or dashboards. TOU writes still require explicit user interaction, preflight checking and readback verification. Restart HA after updating. An existing Safe Monitor's files are not overwritten; this preserves user modifications but can also mean an older monitor version remains installed. Script backups of code do **not** undo settings previously written to the inverter.
+The installer itself sends **no Modbus writes** and never changes saved inverter schedules or Home Assistant entities. It changes dashboard storage only with the explicit stopped-HA legacy retirement option. TOU writes still require explicit user interaction, preflight checking and readback verification. Restart HA after updating. An existing Safe Monitor's files are not overwritten; this preserves user modifications but can also mean an older monitor version remains installed. Script backups of code do **not** undo settings previously written to the inverter.
 
 ## Testing and evidence
 

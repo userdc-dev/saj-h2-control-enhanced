@@ -71,7 +71,7 @@ class TitleMigrationTest(unittest.TestCase):
 
     def test_previous_versioned_default_migrates_without_customizations(self):
         old = module.generated_dashboard()
-        old["views"][0]["cards"] = [{"type": "custom:saj-h2-control-v0528"}]
+        old["views"][0]["cards"] = [{"type": "custom:saj-h2-control-v0530"}]
         original = deepcopy(old)
         self.assertEqual(module.migrate_generated_dashboard(old), module.generated_dashboard())
         self.assertEqual(old, original)

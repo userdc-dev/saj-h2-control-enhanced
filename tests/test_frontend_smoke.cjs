@@ -764,6 +764,12 @@ async function main(){
       "--dump-dom",fixture.href],{encoding:"utf8",timeout:30000});
     assert.match(result,/<body>\s*HISTORY_BROWSER_OK\s*<\/body>/,result.slice(-1200));
     console.log("Chrome history SVG test at 1450px and 360px OK");
+    const dashboardFixture=require("node:url").pathToFileURL(path.join(__dirname,"dashboard_browser_matrix.html"));
+    const dashboardResult=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking",
+      "--log-level=3","--allow-file-access-from-files","--virtual-time-budget=3000",
+      "--dump-dom",dashboardFixture.href],{encoding:"utf8",timeout:30000});
+    assert.match(dashboardResult,/<body>\s*DASHBOARD_MATRIX_OK /,dashboardResult.slice(-2500));
+    console.log("Chrome dashboard at 1450px and 360px: tabs, chart height, slots, power, weekdays, drafts, conflict and cancelled Save OK");
   }
   console.log("Frontend smoke: guide copy, compact costs, forecast pointer/touch/keyboard and bars OK");
 }

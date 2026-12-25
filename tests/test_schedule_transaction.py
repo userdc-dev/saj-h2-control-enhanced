@@ -85,6 +85,112 @@ def inputs():
     )
 
 class FullScheduleTests(unittest.TestCase):
+    def execute(self, fake, **overrides):
+        data = inputs()
+        data['proposed_charge'][0].update(start='21:30', end='22:00')
+        data.update(overrides)
+        return engine.execute_plan(
+            host='127.0.0.1', port=502, confirmation=engine.CONFIRM_PHRASE,
+            device_model='H2-10K-S3-A', control_firmware='v2.018',
+            transport=lambda *a, **k: fake, sleep=no_wait, **data)
+
+    def test_missing_ack_after_applied_write_stops_without_restore(self):
+        class LostAck(FakeModbus):
+            async def write_register(self, address, value, device_id=1):
+                await super().write_register(address, value, device_id)
+                return None
+        async def run():
+            fake = LostAck(mode=1)
+            with self.assertRaisesRegex(engine.ScheduleTransactionError, 'do not retry'):
+                await self.execute(fake)
+            self.assertEqual(fake.writes, [(engine.MODE_ADDR, 0)])
+            self.assertEqual(fake.registers[engine.MODE_ADDR], 0)
+            self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_transport_timeout_after_applied_write_has_manual_review_error(self):
+        class TimeoutAfterWrite(FakeModbus):
+            async def write_register(self, address, value, device_id=1):
+                await super().write_register(address, value, device_id)
+                raise TimeoutError('ack lost')
+        async def run():
+            fake = TimeoutAfterWrite(mode=1)
+            with self.assertRaisesRegex(engine.ScheduleTransactionError, 'state uncertain.*do not retry'):
+                await self.execute(fake)
+            self.assertEqual(fake.writes, [(engine.MODE_ADDR, 0)])
+            self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_cancellation_after_applied_write_logs_review_and_never_restores(self):
+        class CancelAfterWrite(FakeModbus):
+            async def write_register(self, address, value, device_id=1):
+                await super().write_register(address, value, device_id)
+                raise asyncio.CancelledError()
+        async def run():
+            fake = CancelAfterWrite(mode=1)
+            with self.assertLogs(engine.__name__, level='WARNING') as logs:
+                with self.assertRaises(asyncio.CancelledError):
+                    await self.execute(fake)
+            self.assertIn('Manual elekeeper review required', '\n'.join(logs.output))
+            self.assertEqual(fake.writes, [(engine.MODE_ADDR, 0)])
+            self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_communication_failures_before_write_fail_closed(self):
+        class ReadFailure(FakeModbus):
+            async def read_holding_registers(self, address, count, device_id=1):
+                raise OSError('communication failed')
+        class ConnectFailure(FakeModbus):
+            async def connect(self):
+                return False
+        async def run():
+            for fake in (ReadFailure(), ConnectFailure()):
+                with self.subTest(type=type(fake).__name__):
+                    with self.assertRaises(engine.ScheduleTransactionError):
+                        await self.execute(fake)
+                    self.assertEqual(fake.writes, [])
+                    self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_concurrent_elekeeper_changes_before_and_after_first_write(self):
+        class CompetingController(FakeModbus):
+            def __init__(self, at_read):
+                super().__init__()
+                self.at_read, self.reads = at_read, 0
+            async def read_holding_registers(self, address, count, device_id=1):
+                self.reads += 1
+                if self.reads == self.at_read:
+                    self.registers[engine.FALLBACK_ADDR] = 0
+                return await super().read_holding_registers(address, count, device_id)
+        async def run():
+            # Each full double read consists of eight read requests.
+            for at_read, writes in ((5, 0), (9, 0), (17, 1)):
+                fake = CompetingController(at_read)
+                with self.subTest(at_read=at_read):
+                    with self.assertRaises(engine.ScheduleTransactionError):
+                        await self.execute(fake)
+                    self.assertEqual(len(fake.writes), writes)
+                    self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_short_read_after_write_stops_transaction(self):
+        class ShortRead(FakeModbus):
+            async def read_holding_registers(self, address, count, device_id=1):
+                if self.writes:
+                    return Reply([])
+                return await super().read_holding_registers(address, count, device_id)
+        async def run():
+            fake = ShortRead(mode=1)
+            with self.assertRaises(engine.ScheduleTransactionError):
+                await self.execute(fake)
+            self.assertEqual(fake.writes, [(engine.MODE_ADDR, 0)])
+            self.assertFalse(fake.connected)
+        asyncio.run(run())
+
+    def test_unhashable_weekday_input_is_validation_error(self):
+        with self.assertRaises(engine.ScheduleTransactionError):
+            engine.parse_days([['Mon']])
+
     def test_single_time_edit_is_two_verified_writes(self):
         async def run():
             fake=FakeModbus()
@@ -202,6 +308,35 @@ class FullScheduleTests(unittest.TestCase):
             live=await engine.read_full(fake)
             self.assertEqual(live[2].mode,1)
             self.assertEqual(engine.build_plan(live,**inputs()).changes,0)
+            self.assertEqual(fake.writes,[])
+        asyncio.run(run())
+
+    def test_cross_direction_overlap_blocked_before_any_write(self):
+        async def run():
+            fake=FakeModbus(mode=1)
+            data=inputs()
+            data["proposed_charge"][0].update(start="20:15",end="20:25",days=["Fri","Sat"])
+            data["proposed_discharge"][0].update(start="20:20",end="20:30",days=["Fri"])
+            with self.assertRaisesRegex(engine.ScheduleTransactionError,
+                                         "Charge slot 1 overlaps discharge slot 1"):
+                await engine.execute_plan(
+                    host="127.0.0.1",port=502,confirmation=engine.CONFIRM_PHRASE,
+                    device_model="H2-10K-S3-A",control_firmware="v2.018",
+                    transport=lambda *a,**k:fake,sleep=no_wait,**data)
+            self.assertEqual(fake.writes,[])
+            self.assertEqual(fake.registers[0x3647],1)
+        asyncio.run(run())
+
+    def test_adjacent_opposite_directions_and_different_days_allowed(self):
+        async def run():
+            fake=FakeModbus()
+            data=inputs()
+            data["proposed_charge"][0].update(start="20:15",end="20:20",days=["Fri"])
+            snap=await engine.read_full(fake)
+            for start,end,days in [("20:20","20:30",["Fri"]),
+                                   ("20:15","20:20",["Thu"])]:
+                data["proposed_discharge"][0].update(start=start,end=end,days=days)
+                self.assertGreater(engine.build_plan(snap,**data).changes,0)
             self.assertEqual(fake.writes,[])
         asyncio.run(run())
 

@@ -80,6 +80,16 @@ class PackageAndUI(unittest.TestCase):
                 and isinstance(node.value.func, ast.Name)
                 and node.value.func.id == target for node in ast.walk(wrappers[0])))
 
+    def test_vpp_duration_selector_uses_yaml_strings(self):
+        services=(CUSTOM / "services.yaml").read_text()
+        # Home Assistant select option values must be strings. Both services
+        # coerce the selected text to int and allow only 5, 10, 60.
+        self.assertNotRegex(services, r"(?m)^\s+value: [0-9]+$")
+        for duration in (5,10,60):
+            self.assertEqual(len(re.findall(rf'^\s+value: "{duration}"$', services, re.M)),2)
+        init=(CUSTOM / "__init__.py").read_text()
+        self.assertEqual(len(re.findall(r"vol\.Coerce\(int\),vol\.In\(\(5,10,60\)\)",init)),2)
+
     def test_clean_visual_statuses_and_compact_schedule_actions(self):
         card = JS.read_text()
         self.assertIn('"controlSummary"', card)
