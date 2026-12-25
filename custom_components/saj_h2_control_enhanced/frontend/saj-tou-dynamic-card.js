@@ -2188,8 +2188,8 @@ class SajTOUDynamicCard extends HTMLElement {
     const restore=makeButton("Reset","Reset historic graph zoom",0);
     add(rangeControls,plus,minus,restore);
     add(heading,title,rangeControls);add(panel,heading);
-    const labels={solar:"Solar production",home:"House usage",battery:"Battery ±",grid:"Grid ±"};
-    const colors={solar:"#eab54c",home:"#51a7ee",battery:"#46c79e",grid:"#c08df0"};
+    const labels={solar:"Solar production",home:"House usage",battery:"Battery ±",grid:"Grid ±",soc:"Battery SOC"};
+    const colors={solar:"#eab54c",home:"#51a7ee",battery:"#46c79e",grid:"#c08df0",soc:"#f08cae"};
     const legend=el("div","historyLegend");
     for(const [key,label] of Object.entries(labels)){
       const holder=el("label","historyToggle");
@@ -2217,6 +2217,7 @@ class SajTOUDynamicCard extends HTMLElement {
       solar:history.solar||[],
       home:history.home||[],
       battery:history.battery||[],
+      soc:history.soc||[],
       gridImport:history.gridImport||[],
       gridExport:history.gridExport||[]
     };
@@ -2233,7 +2234,7 @@ class SajTOUDynamicCard extends HTMLElement {
     svg.setAttribute("class","historySvg");
     svg.setAttribute("tabindex","0");
     svg.setAttribute("role","img");
-    svg.setAttribute("aria-label","Power history in kW. Drag to zoom, use arrows to inspect, plus or minus to zoom and Escape to reset.");
+    svg.setAttribute("aria-label","Power history in kW and battery state of charge in percent. Drag to zoom, use arrows to inspect, plus or minus to zoom and Escape to reset.");
     const tooltip=el("div","historyTooltip");
     tooltip.setAttribute("role","status");
     tooltip.setAttribute("aria-live","off");
@@ -2242,7 +2243,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const anchorLabel=el("div","historyAnchor");
     add(title,anchorLabel);
     let start=fullStart,end=fullEnd,plot,width=960,height=360;
-    const L=63,right=()=>width-22;
+    const L=63,right=()=>width-(activeKeys.includes("soc")&&series.soc.length?52:22);
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const getView=()=>({start,end});
     const reset=()=>change(fullStart,fullEnd);
@@ -2442,7 +2443,7 @@ class SajTOUDynamicCard extends HTMLElement {
       e.preventDefault();
     });
     add(panel,el("p","historyFoot",
-      "One scale for every line (kW). Battery above 0 = discharging; below 0 = charging. "+
+      "Power uses the left kW axis; battery SOC uses the right 0–100% axis. Battery above 0 = discharging; below 0 = charging. "+
       "Grid above 0 = importing; below 0 = exporting (direction inferred from SAJ monitor). "+
       "Only actual Home Assistant Recorder measurements are shown; gaps remain gaps."));
     if(this._historyError)add(panel,el("p","bad",this._historyError));
@@ -2463,6 +2464,7 @@ class SajTOUDynamicCard extends HTMLElement {
       let last=lo;
       while(last<points.length&&points[last].t<=now){
         const kw=points[last++].y/(key==="gridExport"?-1000:1000);
+        if(key==="soc")continue;
         maxRaw=Math.max(maxRaw,kw);minRaw=Math.min(minRaw,kw);
       }
       series[key]=points.slice(lo,last);
@@ -2491,6 +2493,10 @@ class SajTOUDynamicCard extends HTMLElement {
     };
     const x=t=>L+Math.max(0,Math.min(1,(t-start)/(now-start)))*(R-L);
     const y=w=>B-(w/1000-low)/(high-low)*(B-T);
+    const socY=v=>B-v/100*(B-T);
+    if(activeKeys.includes("soc")&&recorded.soc?.length){
+      for(let v=0;v<=100;v+=25)make("text",{x:R+6,y:socY(v)+4,fill:colors.soc,"font-size":12},v+"%");
+    }
     const gridStep=niceStep((high-low)/6);
     let digits=0;
     while(digits<6&&Math.abs(Number(gridStep.toFixed(digits))-gridStep)>1e-9)digits++;
@@ -2515,8 +2521,9 @@ class SajTOUDynamicCard extends HTMLElement {
         dt.toLocaleString(undefined,tickFormat));
     }
     make("text",{x:L,y:13,fill:"currentColor","fill-opacity":".7","font-size":12},"kW");
-    const plot=(points,color,negative=false)=>{
+    const plot=(points,color,negative=false,isSoc=false)=>{
       if(!points.length)return;
+      const ordinate=isSoc?socY:y;
       // Time-gap boundaries prevent long lines across missing recorder data.
       const spanMs=now-start;
       const maxGap=spanMs<=10*60000?90*1000:
@@ -2542,14 +2549,14 @@ class SajTOUDynamicCard extends HTMLElement {
           return result;
         })();
         const d=compact.map((p,i)=>(i?"L":"M")+x(p.t).toFixed(1)+","+
-          y((negative?-1:1)*p.y).toFixed(1)).join(" ");
+          ordinate((negative?-1:1)*p.y).toFixed(1)).join(" ");
         if(compact.length===1){
-          make("circle",{cx:x(compact[0].t),cy:y((negative?-1:1)*compact[0].y),r:2.6,fill:color});
+          make("circle",{cx:x(compact[0].t),cy:ordinate((negative?-1:1)*compact[0].y),r:2.6,fill:color});
           continue;
         }
         // Shade each uninterrupted trace separately. The lines retain their
         // measured kW values, including independently sampled import/export.
-        make("path",{d:d+" L"+x(compact[compact.length-1].t)+","+y(0)+
+        if(!isSoc)make("path",{d:d+" L"+x(compact[compact.length-1].t)+","+y(0)+
           " L"+x(compact[0].t)+","+y(0)+" Z",fill:color,"fill-opacity":.12});
         make("path",{d,fill:"none",stroke:color,"stroke-width":2.2,
           "stroke-opacity":".96","stroke-linejoin":"round","stroke-linecap":"round"});
@@ -2562,6 +2569,7 @@ class SajTOUDynamicCard extends HTMLElement {
       plot(series.gridImport,colors.grid);
       plot(series.gridExport,colors.grid,true);
     }
+    if(activeKeys.includes("soc"))plot(series.soc,colors.soc,false,true);
     // Use the closest real Recorder sample for each series.
     const visibleHours=(now-start)/3600000;
     const intervalMinutes=visibleHours<=1/6?0.5:
@@ -2612,7 +2620,7 @@ class SajTOUDynamicCard extends HTMLElement {
         " · nearest actual readings"));
       const readings={
         solar:nearest(recorded.solar,snap),home:nearest(recorded.home,snap),
-        battery:nearest(recorded.battery,snap)
+        battery:nearest(recorded.battery,snap),soc:nearest(recorded.soc,snap)
       };
       const imp=nearest(recorded.gridImport,snap);
       const exp=nearest(recorded.gridExport,snap);
@@ -2648,14 +2656,14 @@ class SajTOUDynamicCard extends HTMLElement {
           marker.setAttribute("visibility","hidden");
         }else{
           marker.setAttribute("cx",x(value.t));
-          marker.setAttribute("cy",y(value.y));
+          marker.setAttribute("cy",key==="soc"?socY(value.y):y(value.y));
           marker.setAttribute("visibility","visible");
         }
         if(!visible)continue;
         const item=el("span","historyValue");
         item.style.color=colors[key];
         item.textContent=label+": "+(value?
-          (value.y/1000).toFixed(2)+" kW"+
+          (key==="soc"?value.y.toFixed(1)+"%":(value.y/1000).toFixed(2)+" kW")+
             (key==="grid"?(value.y<0?" · exporting":
               value.y>0?" · importing":" · no net exchange"):""):
           "— no nearby reading");
@@ -2686,6 +2694,7 @@ class SajTOUDynamicCard extends HTMLElement {
       solar:SAFE_ENERGY_IDS.solar,
       home:SAFE_ENERGY_IDS.home,
       battery:SAFE_ENERGY_IDS.battery,
+      soc:SAFE_ENERGY_IDS.soc,
       gridImport:SAFE_ENERGY_IDS.gridImport,
       gridExport:SAFE_ENERGY_IDS.gridExport
     };
@@ -2703,7 +2712,7 @@ class SajTOUDynamicCard extends HTMLElement {
       const response=await this._hass.callApi("GET",
         "history/period/"+encodeURIComponent(start.toISOString())+query);
       if(!Array.isArray(response))throw Error("Unexpected Home Assistant history format");
-      const result={solar:[],home:[],battery:[],gridImport:[],gridExport:[]};
+      const result={solar:[],home:[],battery:[],soc:[],gridImport:[],gridExport:[]};
       for(const samples of response){
         if(!Array.isArray(samples)||!samples.length)continue;
         const seriesId=samples.find(sample=>sample.entity_id)?.entity_id;
@@ -2714,7 +2723,7 @@ class SajTOUDynamicCard extends HTMLElement {
           const raw=String(sample.state);
           if(["unknown","unavailable",""].includes(raw))continue;
           const value=Number(raw);
-          if(Number.isFinite(timestamp)&&Number.isFinite(value))
+          if(Number.isFinite(timestamp)&&Number.isFinite(value)&&(key!=="soc"||(value>=0&&value<=100)))
             result[key].push({t:timestamp,y:value});
         }
       }
@@ -2726,7 +2735,7 @@ class SajTOUDynamicCard extends HTMLElement {
       this._historyFetchedAt=requestedEnd;
     }catch(error){
       if(hours!==this._historyHours)return;
-      this._historyData={solar:[],home:[],battery:[],gridImport:[],gridExport:[]};
+      this._historyData={solar:[],home:[],battery:[],soc:[],gridImport:[],gridExport:[]};
       this._historyError="Recorder history unavailable: "+(error?.message||String(error));
     }finally{
       this._historyPending=false;
