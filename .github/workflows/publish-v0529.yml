@@ -1,0 +1,42 @@
+name: Publish verified v0.5.29
+on:
+  push:
+    branches:
+      - release/publish-v0.5.29
+    paths:
+      - .github/workflows/publish-v0529.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_SHA: 68d0577efb6c4a1ed2fe485a3ba97eb7fd835813
+    steps:
+      - name: Verify the tested commit and publish the requested stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$RELEASE_SHA"
+          if gh release view v0.5.29 >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite it.'
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/v0.5.29" >/dev/null 2>&1; then
+            echo 'Tag already exists; refusing to overwrite it.'
+            exit 1
+          fi
+          cat > /tmp/release-notes.md <<'NOTES'
+          ## Dashboard design and stability update
+          - Live energy flow with instantaneous readings and daily energy totals.
+          - Updated solar forecast presentation and interactive forecast tiles.
+          - Historic graph: independent Solar, House, Battery, Grid and Battery SOC legend switches; percentage scale for SOC; zoom, pan and real Recorder inspection.
+          - Consistent v0.5.29 frontend registration, safe migration of exact generated dashboards, and corrected async learning/watchdog callbacks.
+          - 156 offline Python tests, Node frontend regression tests and GitHub Actions checks passed.
+          
+          Existing inverter settings, entity IDs, read-only monitoring and Recorder history are preserved. VPP remains rehearsal-only; automated testing is not hardware or SAPN export-limit certification.
+          NOTES
+          gh release create v0.5.29 --target "$RELEASE_SHA" --title "v0.5.29 — Live energy and historic graph design" --notes-file /tmp/release-notes.md --latest
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.29" --jq .object.sha)" = "$RELEASE_SHA"
