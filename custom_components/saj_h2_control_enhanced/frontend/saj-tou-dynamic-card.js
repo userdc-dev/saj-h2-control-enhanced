@@ -262,13 +262,14 @@ const CSS = [
   ".energyReadOnlyNote{font-size:12px;color:var(--secondary-text-color,#aaa);white-space:nowrap}",
   ".forecastLink{color:var(--primary-color,#39bace);background:transparent;border:0;text-decoration:underline;cursor:pointer;font:inherit;padding:2px}",
   ".forecastHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 14px}",
-  ".energyVisualGrid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:center;margin-top:16px}",
+  ".energyVisualGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,24%);gap:12px;align-items:center;margin-top:16px}",
   ".energyVisualGrid .livePowerFlow{min-width:0;margin:0}",
-  ".energyForecastPanel{min-width:0;padding:12px;border:1px solid var(--divider-color,#555);border-radius:16px;background:var(--card-background-color,transparent)}",
-  ".energyForecastPanel h3{font-size:16px;margin:0 0 4px}",
-  ".energyForecastPanel .forecastStats{grid-template-columns:minmax(0,1fr);gap:6px;margin:8px 0 0}",
-  ".energyForecastPanel .forecastStat{min-height:0;padding:7px 8px;cursor:pointer;color:var(--primary-text-color);text-align:center;transition:border-color .15s,background .15s}",
-  ".energyForecastPanel .forecastStat b{font-size:clamp(16px,1.5vw,22px);margin-top:3px;font-variant-numeric:tabular-nums}",
+  ".energyForecastPanel{min-width:0;padding:8px;border:1px solid var(--divider-color,#555);border-radius:16px;background:var(--card-background-color,transparent)}",
+  ".energyForecastPanel h3{font-size:14px;margin:0 0 4px}",
+  ".energyForecastPanel .forecastStats{grid-template-columns:minmax(0,1fr);gap:4px;margin:6px 0 0}",
+  ".energyForecastPanel .forecastStat{min-height:0;padding:4px 5px;cursor:pointer;color:var(--primary-text-color);text-align:center;transition:border-color .15s,background .15s}",
+  ".energyForecastPanel .forecastStat .muted{font-size:11px;line-height:1.2}",
+  ".energyForecastPanel .forecastStat b{font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums}",
   ".energyForecastPanel .forecastStat:hover,.energyForecastPanel .forecastStat:focus-visible{border-color:var(--primary-color);outline:2px solid var(--primary-color);outline-offset:2px}",
   "@media(max-width:760px){.energyVisualGrid{grid-template-columns:minmax(0,1fr);gap:12px}.energyForecastPanel .forecastStats{grid-template-columns:repeat(2,minmax(0,1fr))}.energyForecastPanel .forecastStat{min-height:0;padding:7px 8px}}",
   ".forecastStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}",
@@ -2838,7 +2839,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const visual=el("div","energyVisualGrid");
     add(visual,this._livePowerFlow(values,monitorToday,gridToday));
     const forecastPanel=el("section","energyForecastPanel");
-    add(forecastPanel,el("h3",null,"Forecast"),el("div","muted","Solar generation · select a period to explore"));
+    add(forecastPanel,el("h3",null,"Forecast"));
     const forecastStrip=el("div","forecastStats");
     for(const [name,value,period] of [["Expected by now",expectedByNow,"Today"],["Remaining",values.remaining,"Remaining today"],["Today",values.outlook,"Today"],["Tomorrow",values.tomorrow,"Tomorrow"]]){
       const item=el("button","forecastStat");item.type="button";
