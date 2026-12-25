@@ -390,6 +390,51 @@ async function main(){
   assert.equal(card._historyViewport,null,"reset returns to full time window");
   assert.ok(Number(resetSvg.getAttribute("data-y-high-kw"))>=12,
     "reset restores original automatic kW axis");
+  // Button zoom must retain the clicked time even after moving to the toolbar.
+  const pos=f=>({clientX:120+wideLeftPad+(63+875*f)*renderedScale,pointerId:1,button:0,
+    preventDefault(){}});
+  const fraction=()=>[
+    (Number(resetSvg.getAttribute("data-view-start"))-viewStart)/(viewEnd-viewStart),
+    (Number(resetSvg.getAttribute("data-view-end"))-viewStart)/(viewEnd-viewStart)
+  ];
+  const checkView=(a,b)=>{
+    const [left,right]=fraction();
+    assert.ok(Math.abs(left-a)<.00001&&Math.abs(right-b)<.00001,
+      "expected "+[a,b]+", saw "+[left,right]);
+  };
+  const events=resetSvg.listeners;
+  for(const f of [.07,.93]){
+    events.pointerdown(pos(f));events.pointerup(pos(f));
+    events.pointermove(pos(.47));events.pointerleave();
+    zoomInAgain.listeners.click();
+    checkView(f/3,f/3+2/3);
+    zoomInAgain.listeners.click();
+    checkView(f*5/9,f*5/9+4/9);
+    zoomButtons[1].listeners.click();
+    checkView(f/3,f/3+2/3);
+    resetButton.listeners.click();
+    checkView(0,1);
+  }
+  events.pointerdown(pos(.91));events.pointermove(pos(.69));
+  events.pointerup(pos(.69));checkView(.69,.91);
+  const slide=find(card.shadowRoot,"historyWindow");
+  slide.listeners.keydown({key:"ArrowLeft",preventDefault(){}});
+  checkView(.668,.888);
+  events.wheel({...pos(.3),deltaX:10000,deltaY:0});checkView(.78,1);
+  events.dblclick(pos(.7));checkView(0,1);
+  events.dblclick(pos(.01));checkView(0,.3);
+  events.dblclick(pos(.1));checkView(0,1);
+  events.pointerdown(pos(.1));events.pointermove(pos(.5));
+  events.pointercancel(pos(.5));checkView(0,1);
+  const touch=(f,id)=>({...pos(f),pointerId:id,pointerType:"touch"});
+  events.pointerdown(touch(.6,1));events.pointerdown(touch(.8,2));
+  events.pointermove(touch(.5,1));events.pointermove(touch(.9,2));
+  events.pointerup(touch(.5,1));events.pointerup(touch(.9,2));
+  checkView(.35,.85);
+  events.pointerdown(touch(.4,1));events.pointermove(touch(.6,1));
+  events.pointerup(touch(.6,1));checkView(.25,.75);
+  events.keydown({key:"Escape",preventDefault(){}});checkView(0,1);
+  console.log("History chart: off-centre zoom, range selection, pan, pinch and reset OK");
   card._historyHours=24;
   card._historyViewport=null;
   card._historyCursorEpoch=null;
@@ -621,6 +666,16 @@ async function main(){
     "hourly forecast list should be collapsed by default");
   assert.equal(find(forecast,"forecastSettingsShell").open,false,
     "configured system settings should be collapsed");
+  // GitHub's Ubuntu runner includes Chrome. Keep Node-only development usable.
+  const chrome=process.env.CHROME_BIN||"/usr/bin/google-chrome";
+  if(fs.existsSync(chrome)){
+    const {execFileSync}=require("node:child_process");
+    const fixture=require("node:url").pathToFileURL(path.join(__dirname,"history_chart_browser.html"));
+    const result=execFileSync(chrome,["--headless","--disable-gpu","--disable-background-networking","--log-level=3",
+      "--dump-dom",fixture.href],{encoding:"utf8",timeout:30000});
+    assert.match(result,/<body>\s*HISTORY_BROWSER_OK\s*<\/body>/,result.slice(-1200));
+    console.log("Chrome history SVG test at 1450px and 360px OK");
+  }
   console.log("Frontend smoke: guide copy, compact costs, forecast pointer/touch/keyboard and bars OK");
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});
