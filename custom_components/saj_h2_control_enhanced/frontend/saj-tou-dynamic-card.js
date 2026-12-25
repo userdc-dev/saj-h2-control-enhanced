@@ -262,6 +262,15 @@ const CSS = [
   ".energyReadOnlyNote{font-size:12px;color:var(--secondary-text-color,#aaa);white-space:nowrap}",
   ".forecastLink{color:var(--primary-color,#39bace);background:transparent;border:0;text-decoration:underline;cursor:pointer;font:inherit;padding:2px}",
   ".forecastHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 14px}",
+  ".energyVisualGrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:16px}",
+  ".energyVisualGrid .livePowerFlow{min-width:0;margin:0}",
+  ".energyForecastPanel{min-width:0;padding:16px;border:1px solid var(--divider-color,#555);border-radius:16px;background:var(--card-background-color,transparent)}",
+  ".energyForecastPanel h3{font-size:20px;margin:0 0 4px}",
+  ".energyForecastPanel .forecastStats{grid-template-columns:minmax(0,1fr);gap:12px;margin:16px 0 0}",
+  ".energyForecastPanel .forecastStat{min-height:84px;cursor:pointer;color:var(--primary-text-color);text-align:center;transition:border-color .15s,background .15s}",
+  ".energyForecastPanel .forecastStat b{font-size:clamp(20px,2.2vw,30px);font-variant-numeric:tabular-nums}",
+  ".energyForecastPanel .forecastStat:hover,.energyForecastPanel .forecastStat:focus-visible{border-color:var(--primary-color);outline:2px solid var(--primary-color);outline-offset:2px}",
+  "@media(max-width:760px){.energyVisualGrid{grid-template-columns:minmax(0,1fr);gap:12px}.energyForecastPanel .forecastStats{grid-template-columns:repeat(2,minmax(0,1fr))}.energyForecastPanel .forecastStat{min-height:64px;padding:10px}}",
   ".forecastStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}",
   ".forecastStat{border:1px solid var(--divider-color,#555);border-radius:10px;padding:12px;background:var(--secondary-background-color,transparent)}",
   ".forecastStat[aria-pressed=true]{border-color:var(--primary-color);box-shadow:inset 0 0 0 1px var(--primary-color)}",
@@ -2826,9 +2835,12 @@ class SajTOUDynamicCard extends HTMLElement {
     const expectedByNow=typeof model.today==="number"&&
       typeof model.remaining_today==="number"?
       Math.max(0,model.today-model.remaining_today):null;
-    add(panel,this._livePowerFlow(values,monitorToday,gridToday));
+    const visual=el("div","energyVisualGrid");
+    add(visual,this._livePowerFlow(values,monitorToday,gridToday));
+    const forecastPanel=el("section","energyForecastPanel");
+    add(forecastPanel,el("h3",null,"Forecast"),el("div","muted","Solar generation · select a period to explore"));
     const forecastStrip=el("div","forecastStats");
-    for(const [name,value,period] of [["Today",values.outlook,"Today"],["Remaining",values.remaining,"Remaining today"],["Tomorrow",values.tomorrow,"Tomorrow"],["Expected by now",expectedByNow,"Today"]]){
+    for(const [name,value,period] of [["Expected by now",expectedByNow,"Today"],["Remaining",values.remaining,"Remaining today"],["Today",values.outlook,"Today"],["Tomorrow",values.tomorrow,"Tomorrow"]]){
       const item=el("button","forecastStat");item.type="button";
       item.addEventListener("click",()=>{
         this._forecastPeriod=period;
@@ -2838,8 +2850,8 @@ class SajTOUDynamicCard extends HTMLElement {
       forecastStrip.append(item);
     }
     const mode=hass.states?.[SAFE_ENERGY_IDS.safeMode]?.state;
-    if(mode&&!["unknown","unavailable"].includes(mode))add(panel,el("div","muted","Operating mode: "+mode));
-    add(panel,forecastStrip);
+    if(mode&&!["unknown","unavailable"].includes(mode))add(energyHeading,el("span","muted","Operating mode: "+mode));
+    add(forecastPanel,forecastStrip);add(visual,forecastPanel);add(panel,visual);
     add(panel,el("div","flowFoot",
       "Today kWh: inverter daily counters; grid kWh is a partial-coverage power-integrated estimate. "+
       "Forecast by now is modeled, not measured. Grid import/export direction is provisional. "+
