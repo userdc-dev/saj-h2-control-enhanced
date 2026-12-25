@@ -239,6 +239,7 @@ async function main(){
   assert.ok(find(energy,"energyVisualGrid"));
   assert.ok(find(energy,"energyForecastPanel"));
   assert.ok(tiles[0].textContent.includes("40.00 kWh"));
+  const originalPeriod=card._forecastPeriod;
   const originalGo=card._goPage;
   let page;
   card._goPage=p=>{page=p;};
@@ -248,6 +249,7 @@ async function main(){
     assert.equal(card._forecastPeriod,period);
   }
   card._goPage=originalGo;
+  card._forecastPeriod=originalPeriod;
   assert.ok(energy.textContent.includes("0 W"));
   delete states["sensor.saj_h2_safe_monitor_battery_discharge_today"];
   const absent=card._energyOverview();
