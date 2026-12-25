@@ -4,12 +4,13 @@
 
 > **New developer / AI assistant:** [READ THE COMPLETE DEVELOPER_HANDOFF.md FIRST](DEVELOPER_HANDOFF.md). The handover includes exact inverter registers, code architecture, real-vs-simulated testing evidence, safety gates, recovery steps, and outstanding requirements. The historical chronology is preserved in [the archive](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md).
 >
-> **Version in this README:** v0.5.27. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
+> **Version in this README:** v0.5.28. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
 
 **Versioning rule:** Keep iterative improvements in the pre-1.0 patch series (`0.5.6`, `0.5.7`, etc.) until the complete feature set is stable and hardware-verified. Reserve **v1.0.0** for the final release; do not prematurely claim stability with a major version bump.
 
 ## What this integration does
 
+- **Dashboard loading (v0.5.28)** — Historic Data shows the loaded card version and keeps **+ / − / Reset** visible while readings load. An older script can no longer claim the generated dashboard's card name. Only the exact original layouts upgrade automatically. See [checking the installed graph](docs/INSTALLATION.md#checking-the-installed-graph) for customised dashboards and Docker verification.
 - **Historic Data zoom and pan (v0.5.27)** — In **Energy → Historic Data**, drag across any interval to zoom, or double-click a time to zoom in and double-click again to reset. Click or tap a time before using **+ / −** to keep that point in place. **Ctrl/Cmd + wheel** zooms at the pointer. Ordinary vertical scrolling still scrolls the page.
 - Once zoomed, drag the shaded slider to pan or either end to adjust the range. Horizontal scrolling and **Shift + wheel** pan too. On a touchscreen, pinch to zoom, swipe horizontally while zoomed, or double-tap to toggle zoom. With the graph focused, arrow keys inspect readings, **+ / −** zoom, and **Escape** resets. The slider also supports arrow keys.
 - The graph shades each series separately on the same signed kW scale. It preserves Recorder measurements, gaps and actual sample timestamps. Zooming only changes the displayed window. It makes no inverter calls.

@@ -4,7 +4,12 @@
  */
 (() => {
 "use strict";
-const TAG = "saj-tou-dynamic-card";
+// Browser custom elements are first-registration-wins. A legacy resource can
+// load before the integration's current URL, so the generated dashboard uses
+// a build-specific name. Keep manual cards working under the original alias.
+const CARD_VERSION = "0.5.28";
+const TAG = "saj-h2-control-v"+CARD_VERSION.replaceAll(".","");
+const LEGACY_TAG = "saj-tou-dynamic-card";
 if (customElements.get(TAG)) return;
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const SAFE_ENERGY_IDS={
@@ -1915,7 +1920,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const heading=el("div","historyHead");
     const title=el("div");
     add(title,el("h3",null,"Historic Data"),
-      el("div","muted","Recorded power · kW · signed battery and grid flow"));
+      el("div","muted","Recorded power · kW · signed battery and grid flow · v"+CARD_VERSION));
     const select=el("select");
     for(const hours of [1/6,6,12,24,48,168]){
       const option=el("option",null,hours===1/6?"10 minutes":hours===168?"7 days":hours+" hours");
@@ -1936,6 +1941,20 @@ class SajTOUDynamicCard extends HTMLElement {
     });
     const rangeControls=el("div","historyRangeControls");
     add(rangeControls,select);
+    const makeButton=(label,name,factor)=>{
+      const button=el("button","historyZoomButton",label);
+      button.type="button";button.title=name;button.disabled=true;
+      button.setAttribute("aria-label",name);
+      button.addEventListener("click",()=>{
+        if(!factor)reset();
+        else zoomAt(factor,this._historyAnchor??this._historyCursorEpoch??(start+end)/2);
+      });
+      return button;
+    };
+    const plus=makeButton("+","Zoom in on historic graph",1/1.5);
+    const minus=makeButton("−","Zoom out on historic graph",1.5);
+    const restore=makeButton("Reset","Reset historic graph zoom",0);
+    add(rangeControls,plus,minus,restore);
     add(heading,title,rangeControls);add(panel,heading);
     const labels={solar:"Solar production",home:"House usage",battery:"Battery ±",grid:"Grid ±"};
     const colors={solar:"#eab54c",home:"#51a7ee",battery:"#46c79e",grid:"#c08df0"};
@@ -1970,8 +1989,8 @@ class SajTOUDynamicCard extends HTMLElement {
       gridExport:history.gridExport||[]
     };
     if(!activeKeys.some(k=>k==="grid"?series.gridImport.length||series.gridExport.length:series[k].length)){
-      add(panel,legend,el("p","muted",activeKeys.length?
-        "No recorded measurements for this period. Try a longer range.":"Select a series to display."));
+      add(panel,legend,el("p","muted",this._historyError||(activeKeys.length?
+        "No recorded measurements for this period. Try a longer range.":"Select a series to display.")));
       return panel;
     }
     // Use one fixed time domain per Recorder response. Do not let redraws
@@ -2001,20 +2020,6 @@ class SajTOUDynamicCard extends HTMLElement {
       const next=t-(t-start)/(end-start)*span;
       change(next,next+span,t);
     };
-    const makeButton=(label,name,factor)=>{
-      const button=el("button","historyZoomButton",label);
-      button.type="button";button.title=name;
-      button.setAttribute("aria-label",name);
-      button.addEventListener("click",()=>{
-        if(!factor)reset();
-        else zoomAt(factor,this._historyAnchor??this._historyCursorEpoch??(start+end)/2);
-      });
-      return button;
-    };
-    const plus=makeButton("+","Zoom in on historic graph",1/1.5);
-    const minus=makeButton("−","Zoom out on historic graph",1.5);
-    const restore=makeButton("Reset","Reset historic graph zoom",0);
-    add(rangeControls,plus,minus,restore);
     const selectTime=t=>{
       this._historyAnchor=t;
       anchorLabel.textContent=t==null?"":"Zoom at "+new Date(t).toLocaleString(undefined,
@@ -3749,6 +3754,12 @@ class SajTOUDynamicCard extends HTMLElement {
   }
 }
 customElements.define(TAG,SajTOUDynamicCard);
+if(!customElements.get(LEGACY_TAG)){
+  customElements.define(LEGACY_TAG,class extends SajTOUDynamicCard {});
+}else{
+  console.warn("SAJ H2 "+CARD_VERSION+" registered as "+TAG+
+    ". A previous script already registered "+LEGACY_TAG+". Check dashboard resources for old copies.");
+}
 window.customCards=window.customCards||[];
 if(!window.customCards.some(c=>c.type==="saj-tou-dynamic-card")) window.customCards.push({
   type:"saj-tou-dynamic-card",

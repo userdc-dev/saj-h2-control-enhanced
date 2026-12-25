@@ -1,6 +1,6 @@
 """Register a dynamic SAJ TOU card and independent SAJ TOU dashboard.
 
-Safe-by-default: only migrate the original generated view title when its
+Safe-by-default: only upgrade the generated card when its
 exact stored layout matches. Never touch user-customized dashboards or SAJ Energy.
 The card uses actual Home Assistant entity registry IDs and state attributes,
 not assumed sensor names. Schedule drafts support opt-in validated writes; mode changes require confirmation; fallback supports confirmed live control.
@@ -11,8 +11,8 @@ import logging
 from homeassistant.components.http import StaticPathConfig
 
 _LOGGER = logging.getLogger(__name__)
-CARD_URL = "/saj-h2-tou/v0527/saj-tou-dynamic-card.js"
-CARD_PATH = "/saj-h2-tou/v0527/saj-tou-dynamic-card.js"
+CARD_URL = "/saj-h2-tou/v0528/saj-tou-dynamic-card.js"
+CARD_PATH = "/saj-h2-tou/v0528/saj-tou-dynamic-card.js"
 DASHBOARD_PATH = "saj-tou-control"
 
 
@@ -27,6 +27,7 @@ async def async_register_frontend(hass):
         # card itself is inert until a dashboard places it.
         from homeassistant.components.frontend import add_extra_js_url
         add_extra_js_url(hass, CARD_URL)
+        hass.data["saj_h2_control_enhanced_frontend_url"] = CARD_URL
         _LOGGER.info("Registered dynamic TOU card at %s", CARD_URL)
     except Exception:
         _LOGGER.exception(
@@ -35,13 +36,16 @@ async def async_register_frontend(hass):
 
 
 async def async_ensure_dashboard(hass):
-    """Create our dashboard or migrate only its exact original view title.
+    """Create the dashboard or upgrade only an exact generated layout.
 
     Protects user-created dashboards. No broad edits or deletion.
     If a HA release changes internal collection APIs, log error and allow a
     manual one-card dashboard instead; do not fail inverter monitoring.
     """
+    if hass.data.get("saj_h2_control_enhanced_frontend_url") != CARD_URL:
+        return
     try:
+        from .dashboard_title import generated_dashboard, migrate_generated_dashboard
         from homeassistant.components import frontend
         from homeassistant.components.lovelace import LOVELACE_DATA
         from homeassistant.components.lovelace.dashboard import (
@@ -52,23 +56,22 @@ async def async_ensure_dashboard(hass):
         if lovelace is None:
             return
 
-        # Update only our original, unmodified single-card storage view.
+        # The panel URL, sidebar and other dashboards are never changed.
         # Never reset user cards or write to another dashboard.
         existing = lovelace.dashboards.get(DASHBOARD_PATH)
         if existing is not None:
             if existing.mode == MODE_STORAGE:
-                from .dashboard_title import migrate_generated_view_title
                 try:
                     old_config = await existing.async_load(False)
-                    updated = migrate_generated_view_title(old_config)
+                    updated = migrate_generated_dashboard(old_config)
                     if updated is not None:
                         await existing.async_save(updated)
                         _LOGGER.info(
-                            "Renamed existing SAJ TOU view title to SAJ H2 Control"
+                            "Updated generated SAJ TOU card to match %s", CARD_URL
                         )
                 except Exception:
                     _LOGGER.exception(
-                        "Unable to rename existing SAJ TOU view title; "
+                        "Unable to update generated SAJ TOU card; "
                         "preserved its configuration and controls"
                     )
             return
@@ -86,16 +89,7 @@ async def async_ensure_dashboard(hass):
         })
         board = LovelaceStorage(hass, record)
         lovelace.dashboards[DASHBOARD_PATH] = board
-        await board.async_save({
-            "title": "SAJ TOU Control",
-            "views": [{
-                "title": "SAJ H2 Control",
-                "path": "tou",
-                "icon": "mdi:clock-outline",
-                "type": "panel",
-                "cards": [{"type": "custom:saj-tou-dynamic-card"}],
-            }],
-        })
+        await board.async_save(generated_dashboard())
         frontend.async_register_built_in_panel(
             hass, "lovelace", frontend_url_path=DASHBOARD_PATH,
             require_admin=False, show_in_sidebar=True,

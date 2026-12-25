@@ -1,7 +1,6 @@
-"""Small, non-destructive migration of the integration-owned Lovelace view title.
+"""Migrations of the integration-owned Lovelace dashboard.
 
-Never overwrite an unrelated/custom dashboard. Updates only the old
-integration-generated, single-panel layout whose heading is still Time of Use.
+Never overwrite an unrelated/custom dashboard. Match generated layouts exactly.
 """
 from copy import deepcopy
 
@@ -9,6 +8,7 @@ OLD_VIEW_TITLE = "Time of Use"
 NEW_VIEW_TITLE = "SAJ H2 Control"
 DASHBOARD_TITLE = "SAJ TOU Control"
 CARD_TYPE = "custom:saj-tou-dynamic-card"
+MANAGED_TYPE = "custom:saj-h2-control-v0528"
 
 
 def migrate_generated_view_title(config):
@@ -33,3 +33,26 @@ def migrate_generated_view_title(config):
     updated = deepcopy(config)
     updated["views"][0]["title"] = NEW_VIEW_TITLE
     return updated
+
+
+def generated_dashboard():
+    """Build a fresh dashboard using the current card registration."""
+    return {
+        "title": DASHBOARD_TITLE,
+        "views": [{
+            "title": NEW_VIEW_TITLE,
+            "path": "tou",
+            "icon": "mdi:clock-outline",
+            "type": "panel",
+            "cards": [{"type": MANAGED_TYPE}],
+        }],
+    }
+
+
+def migrate_generated_dashboard(config):
+    """Only the two exact historical defaults are owned by this integration."""
+    legacy = generated_dashboard()
+    view = legacy["views"][0]
+    view["cards"] = [{"type": CARD_TYPE}]
+    normalized = migrate_generated_view_title(config) or config
+    return generated_dashboard() if normalized == legacy else None

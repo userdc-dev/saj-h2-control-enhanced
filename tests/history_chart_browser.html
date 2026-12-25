@@ -1,14 +1,22 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Historic Data interaction test</title>
+<script>
+// Reproduce an older dashboard resource executing first.
+class LegacyResource extends HTMLElement {}
+customElements.define("saj-tou-dynamic-card", LegacyResource);
+</script>
 <script src="../custom_components/saj_h2_control_enhanced/frontend/saj-tou-dynamic-card.js"></script>
 <body>
 <script>
 // Exercise actual SVG layout and event dispatch. No Home Assistant or network.
 const verify = (ok,message)=>{if(!ok)throw Error(message);};
 try {
+  verify(customElements.get("saj-tou-dynamic-card")===LegacyResource,"overwrote a legacy registration");
+  const currentTag="saj-h2-control-v0528";
+  verify(customElements.get(currentTag),"current card lost to legacy resource");
   for(const width of [1450,360]){
-    const card=document.createElement("saj-tou-dynamic-card");
+    const card=document.createElement(currentTag);
     document.body.append(card);
     card.style.cssText="display:block;width:"+width+"px";
     const now=Date.now(),day=86400000;
@@ -19,6 +27,8 @@ try {
     style.textContent=".historySvg{display:block;width:100%;height:340px}.historyRail{position:relative;height:28px}";
     root.append(style,card._historyChart());
     const svg=root.querySelector("svg"), [plus,minus,reset]=root.querySelectorAll("button");
+    verify(root.textContent.includes("v0.5.28"),"missing build label");
+    verify(plus.textContent==="+" && !plus.disabled && minus.textContent==="−","missing zoom controls");
     // Synthetic pointers have no OS capture. Leave SVG transforms and hit coordinates real.
     svg.setPointerCapture=()=>{};
     const fire=(type,f,id=1,touch=false)=>{
