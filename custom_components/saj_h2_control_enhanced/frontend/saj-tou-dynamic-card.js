@@ -264,6 +264,7 @@ const CSS = [
   ".forecastHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 14px}",
   ".forecastStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}",
   ".forecastStat{border:1px solid var(--divider-color,#555);border-radius:10px;padding:12px;background:var(--secondary-background-color,transparent)}",
+  ".forecastStat[aria-pressed=true]{border-color:var(--primary-color);box-shadow:inset 0 0 0 1px var(--primary-color)}",
   ".forecastStat b{display:block;font-size:19px;margin-top:7px}",
   ".forecastDays{display:grid;gap:9px;margin:12px 0 18px}",
   ".forecastDay{border-radius:6px;padding:6px;cursor:crosshair}",
@@ -1371,20 +1372,75 @@ class SajTOUDynamicCard extends HTMLElement {
     const data=state?.attributes||{};
     if(!state)add(section,el("p","forecastNotice",
       "Forecast settings are not yet available. Update the control integration and restart Home Assistant."));
+    const mode=this._forecastPeriod||"Today";
+    const choose=value=>{this._forecastPeriod=value;this.render();};
     const stats=el("div","forecastStats");
     for(const [title,value] of [
       ["Today",data.today],["Remaining today",data.remaining_today],
       ["Tomorrow",data.tomorrow],["Next seven days",data.week]
     ]){
-      const item=el("div","forecastStat");
+      const item=el("button","forecastStat");
+      item.type="button";item.setAttribute("aria-pressed",String(mode===title));
+      item.addEventListener("click",()=>choose(title));
       add(item,el("span","muted",title),el("b",null,
         typeof value==="number"?fmtEnergy(value):"—"));
       stats.append(item);
     }
     add(section,stats);
     const hourly=Array.isArray(data.hourly_today)?data.hourly_today:[];
-    add(section,el("h3",null,"Actual vs projected · Today"));
-    add(section,this._actualProjectedChart(hourly));
+    const graph=el("section","forecastUnified");
+    const toolbar=el("div","historyHead");
+    const selector=el("select","learningSelect forecastPeriod");
+    selector.setAttribute("aria-label","Forecast period");
+    for(const label of ["Today","Remaining today","Tomorrow","Next seven days"]){
+      const option=el("option",null,label);option.value=label;option.selected=label===mode;selector.append(option);
+    }
+    selector.addEventListener("change",()=>choose(selector.value));
+    add(toolbar,el("h3",null,"Solar generation"),selector);add(graph,toolbar);
+    if(mode==="Today")add(graph,this._actualProjectedChart(hourly));
+    else if(mode==="Next seven days"){
+    const daily=Array.isArray(data.daily)?data.daily:[];
+    const days=el("div","forecastDays");
+    const dayTooltip=el("div","forecastBarTooltip");
+    dayTooltip.textContent="Hover, tap or focus a day for its predicted solar energy.";
+    const max=Math.max(1,...daily.map(d=>Number(d.kwh)||0));
+    for(const day of daily){
+      const row=el("div","forecastDay");
+      const date=new Date(day.date+"T12:00:00");
+      const name=Number.isNaN(date.getTime())?day.date:
+        date.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+      const track=el("div","forecastTrack");
+      const fill=el("div","forecastFill");
+      fill.style.width=Math.max(0,Math.min(100,(Number(day.kwh)||0)/max*100))+"%";
+      track.append(fill);
+      add(row,el("span",null,name),track,
+        el("strong",null,fmtEnergy(Number(day.kwh)||0)));
+      this._bindForecastBar(row,dayTooltip,
+        "Forecast for "+name+": "+(Number(day.kwh)||0).toFixed(2)+" kWh"+
+        " · estimate, not measured production");
+      days.append(row);
+    }
+    if(!daily.length)add(days,el("p","muted","Forecast pending weather service response."));
+    add(graph,days,dayTooltip);
+
+    }else if(mode==="Tomorrow"){
+      add(graph,el("h3",null,"Tomorrow · Predicted energy"),el("p",null,typeof data.tomorrow==="number"?fmtEnergy(data.tomorrow):"Forecast unavailable"),el("p","muted","Hourly forecast for tomorrow is not available."));
+    }else{
+      add(graph,el("h3",null,"Remaining today · Predicted energy"),el("p",null,typeof data.remaining_today==="number"?fmtEnergy(data.remaining_today):"Forecast unavailable"));
+      const now=new Date(),hour=now.getHours(),fraction=1-(now.getMinutes()*60+now.getSeconds())/3600;
+      const periods=hourly.filter(h=>Number(String(h.hour).slice(0,2))>=hour);
+      const peak=Math.max(1,...periods.map(h=>Number(h.kwh)||0));
+      const bars=el("div","forecastDays"),tip=el("div","forecastBarTooltip");
+      for(const h of periods){
+        const kwh=Math.max(0,Number(h.kwh)||0)*(Number(String(h.hour).slice(0,2))===hour?fraction:1);
+        const row=el("div","forecastDay"),track=el("div","forecastTrack"),fill=el("div","forecastFill");
+        fill.style.width=100*kwh/peak+"%";track.append(fill);
+        add(row,el("span",null,h.hour),track,el("strong",null,fmtEnergy(kwh)));
+        this._bindForecastBar(row,tip,"Estimated remaining energy: "+fmtEnergy(kwh));bars.append(row);
+      }
+      add(graph,bars,tip,el("p","muted","Current hour prorated by elapsed time; hourly estimates may differ from the remaining-day total."));
+    }
+    add(section,graph);
     if(data.updated)add(section,el("p","muted",
       "Forecast updated: "+formatLocalTime(data.updated)));
     add(section,el("p","muted",
@@ -1471,30 +1527,6 @@ class SajTOUDynamicCard extends HTMLElement {
       "No inverter writes, no automatic TOU changes."));
     add(card,details);
     add(section,card);
-    const daily=Array.isArray(data.daily)?data.daily:[];
-    const heading=el("h3",null,"Next seven days");add(section,heading);
-    const days=el("div","forecastDays");
-    const dayTooltip=el("div","forecastBarTooltip");
-    dayTooltip.textContent="Hover, tap or focus a day for its predicted solar energy.";
-    const max=Math.max(1,...daily.map(d=>Number(d.kwh)||0));
-    for(const day of daily){
-      const row=el("div","forecastDay");
-      const date=new Date(day.date+"T12:00:00");
-      const name=Number.isNaN(date.getTime())?day.date:
-        date.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
-      const track=el("div","forecastTrack");
-      const fill=el("div","forecastFill");
-      fill.style.width=Math.max(0,Math.min(100,(Number(day.kwh)||0)/max*100))+"%";
-      track.append(fill);
-      add(row,el("span",null,name),track,
-        el("strong",null,fmtEnergy(Number(day.kwh)||0)));
-      this._bindForecastBar(row,dayTooltip,
-        "Forecast for "+name+": "+(Number(day.kwh)||0).toFixed(2)+" kWh"+
-        " · estimate, not measured production");
-      days.append(row);
-    }
-    if(!daily.length)add(days,el("p","muted","Forecast pending weather service response."));
-    add(section,days,dayTooltip);
     const hoursDetail=el("details","forecastHourly");
     add(hoursDetail,el("summary","costDetailsSummary",
       "Hourly forecast · "+hourly.length+" time slots (hover for readings)"));
