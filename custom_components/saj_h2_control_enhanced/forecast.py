@@ -507,7 +507,8 @@ class SajEditableForecast(DataUpdateCoordinator):
         tz = ZoneInfo(tz_name)
         today = now.astimezone(tz).date()
         totals, remaining = {}, {}
-        samples = []
+        samples, tomorrow_samples = [], []
+        tomorrow = today + timedelta(days=1)
         for end, item in sorted(self._forecast_hours.items()):
             start = datetime.fromtimestamp(end - 3600, timezone.utc)
             local = (start+timedelta(minutes=30)).astimezone(tz)
@@ -515,16 +516,18 @@ class SajEditableForecast(DataUpdateCoordinator):
             totals[day] = totals.get(day, 0.0) + item["kwh"]
             fraction = max(0.0, min(1.0, (end - now.timestamp()) / 3600))
             remaining[day] = remaining.get(day, 0.0) + item["kwh"] * fraction
-            if local.date() == today:
-                samples.append({"hour": local.strftime("%H:%M"),
-                                "kwh": round(item["kwh"], 2),
-                                "cloud": item["cloud"]})
+            if local.date() in (today, tomorrow):
+                target = samples if local.date() == today else tomorrow_samples
+                target.append({"hour": local.strftime("%H:%M"),
+                               "kwh": round(item["kwh"], 2),
+                               "cloud": item["cloud"]})
         daily = [{"date": (today + timedelta(days=i)).isoformat(),
                   "kwh": round(totals.get((today + timedelta(days=i)).isoformat(), 0), 2)}
                  for i in range(7)]
         return {
             "daily": daily,
             "hourly_today": samples,
+            "hourly_tomorrow": tomorrow_samples,
             "remaining_today": round(remaining.get(today.isoformat(), 0), 2),
             "today": daily[0]["kwh"],
             "tomorrow": daily[1]["kwh"],
