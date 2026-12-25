@@ -33,6 +33,15 @@ class MockNode {
     }
   }
   replaceChildren(...items){this._text="";this.children=[];this.append(...items);}
+  replaceWith(...items){
+    if(!this.parentElement)return;
+    const siblings=this.parentElement.children;
+    const index=siblings.indexOf(this);
+    if(index<0)return;
+    for(const item of items)item.parentElement=this.parentElement;
+    siblings.splice(index,1,...items);
+    this.parentElement=null;
+  }
   setAttribute(name,value){this.attributes[name]=String(value);if(name==="class")this.className=String(value);}
   getAttribute(name){return this.attributes[name]??null;}
   addEventListener(type,callback){this.listeners[type]=callback;}
@@ -250,7 +259,9 @@ async function main(){
     const hoverEpoch=hoverTarget+offsetMs;
     const fraction=(hoverEpoch-(Date.now()-600000))/600000;
     const svgX=63+fraction*(938-63);
-    plot.listeners.pointermove({clientX:svgX*920/960});
+    // SVG 960×360 in a 920×300 rectangle is letterboxed by 60px.
+    // Hover must use the actual SVG coordinate transform, not rect.width/960.
+    plot.listeners.pointermove({clientX:60+svgX*(300/360)});
     return {text:find(rendered,"historyTooltip").textContent,
       svg:plot};
   };
@@ -284,7 +295,88 @@ async function main(){
   assert.match(absentGrid.text,/Grid ±: — no nearby reading/,
     "only absent import AND export readings should yield a missing-value dash");
 
+  // Regression for the owner's wide desktop screenshot: CSS max-height
+  // letterboxes the 960x360 SVG, so rect-relative fractions misplace hover.
+  card._historyHours=6;
+  card._historyViewport=null;
+  card._historyCursorEpoch=null;
+  const chartNow=Date.now();
+  card._historyData={
+    solar:[{t:chartNow-5*3600000,y:12000},
+           {t:chartNow-50*60000,y:3000}],
+    home:[{t:chartNow-50*60000,y:900}],
+    battery:[],gridImport:[],gridExport:[]
+  };
+  const chartWide=card._historyChart();
+  card.shadowRoot.replaceChildren(chartWide);
+  const wideSvg=find(card.shadowRoot,"historySvg");
+  wideSvg.getBoundingClientRect=()=>({left:120,top:60,width:1500,height:390});
+  const viewStart=Number(wideSvg.getAttribute("data-view-start"));
+  const viewEnd=Number(wideSvg.getAttribute("data-view-end"));
+  const desiredEpoch=viewStart+(viewEnd-viewStart)*0.85;
+  const desiredSvgX=63+0.85*(938-63);
+  const renderedScale=390/360;
+  const wideLeftPad=(1500-960*renderedScale)/2;
+  wideSvg.listeners.pointermove({
+    clientX:120+wideLeftPad+desiredSvgX*renderedScale,clientY:200
+  });
+  const historyCursor=[...wideSvg.walk()].find(n=>
+    n.tagName==="line"&&n.getAttribute("stroke-dasharray")==="4 4");
+  assert.ok(historyCursor,"SVG includes the historic crosshair");
+  assert.equal(historyCursor.getAttribute("visibility"),"visible");
+  assert.ok(Math.abs(Number(historyCursor.getAttribute("x1"))-desiredSvgX)<2,
+    "hover cursor must align with actual mouse coordinate under letterboxing");
+  assert.ok(card._historyCursorEpoch>viewStart,
+    "pointer maps into the real time domain");
+
+  // getScreenCTM mapping must be preferred for transformed/zoomed displays.
+  const transformedX=63+0.25*(938-63);
+  wideSvg.getScreenCTM=()=>({inverse:()=>({})});
+  wideSvg.createSVGPoint=()=>({
+    x:0,y:0,matrixTransform(){return {x:(this.x-200)/2,y:0};}
+  });
+  wideSvg.listeners.pointermove({clientX:200+2*transformedX,clientY:80});
+  assert.ok(Math.abs(Number(historyCursor.getAttribute("x1"))-transformedX)<2,
+    "browser's SVG transformation handles nontrivial CSS display geometry");
+  delete wideSvg.getScreenCTM;
+  delete wideSvg.createSVGPoint;
+
+  // Ctrl+wheel must zoom relative to the mouse, not the browser page.
+  // A point near the right side excludes the early 12 kW peak on zoom.
+  const highBefore=Number(wideSvg.getAttribute("data-y-high-kw"));
+  assert.ok(highBefore>=12);
+  let prevented=false;
+  const cursorScreenX=120+wideLeftPad+desiredSvgX*renderedScale;
+  wideSvg.listeners.wheel({ctrlKey:false,deltaY:-100,
+    clientX:cursorScreenX,clientY:200,preventDefault(){prevented=true;}});
+  assert.equal(prevented,false,"ordinary wheel scroll must be left alone");
+  assert.equal(card._historyViewport,null,"ordinary wheel must not change zoom");
+  wideSvg.listeners.wheel({ctrlKey:true,deltaY:-100,
+    clientX:cursorScreenX,clientY:200,preventDefault(){prevented=true;}});
+  assert.ok(prevented,"Ctrl+wheel prevents browser zoom only over chart");
+  const zoomSvg=find(card.shadowRoot,"historySvg");
+  const zoomStart=Number(zoomSvg.getAttribute("data-view-start"));
+  const zoomEnd=Number(zoomSvg.getAttribute("data-view-end"));
+  assert.ok(zoomEnd-zoomStart<viewEnd-viewStart,
+    "Ctrl+wheel up must narrow the visible time range");
+  assert.ok(Number(zoomSvg.getAttribute("data-y-high-kw"))<highBefore,
+    "Y axis must rescale to the visible data and exclude old peaks");
+  assert.ok(find(card.shadowRoot,"historyZoomHint").textContent.includes("Ctrl"));
+  assert.ok(find(card.shadowRoot,"historySvg").listeners.pointerdown,
+    "mobile users retain tap inspection");
+  const buttons=findAll(card.shadowRoot,"button").filter(b=>b.className==="historyZoomButton");
+  assert.equal(buttons.length,3,"zoom in/out/reset controls available on mobile");
+  assert.equal(buttons[0].disabled,false);
+  assert.equal(buttons[1].disabled,false);
+  assert.equal(buttons[2].disabled,false);
+  buttons[2].listeners.click();
+  const resetSvg=find(card.shadowRoot,"historySvg");
+  assert.equal(card._historyViewport,null,"reset returns to full time window");
+  assert.ok(Number(resetSvg.getAttribute("data-y-high-kw"))>=12,
+    "reset restores original automatic kW axis");
   card._historyHours=24;
+  card._historyViewport=null;
+  card._historyCursorEpoch=null;
   card._historyData=null;
   // VPP preview is deliberately read-only. The "Return to
   // Self-consumption" button reuses an existing guarded mode-control path.
