@@ -2732,14 +2732,14 @@ class SajTOUDynamicCard extends HTMLElement {
   getCardSize() {return 7;}
   getStubConfig() {return {};}
 
-  _livePowerFlow(values){
+  _livePowerFlow(values,monitorToday,gridToday){
     const box=el("div","livePowerFlow");
     const {solar,home,battery,soc,gridImport:imp,gridExport:exp}=values;
     const grid=imp===null||exp===null?null:imp-exp;
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-    svg.setAttribute("viewBox","0 0 360 330");
+    svg.setAttribute("viewBox","0 0 460 420");
     svg.setAttribute("role","img");
-    svg.setAttribute("aria-label","Instantaneous solar, grid, home and battery power. Grid direction provisional.");
+    svg.setAttribute("aria-label","Live power and daily energy totals. Grid direction and daily energy estimates are provisional.");
     const make=(tag,attrs={},label)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label!==undefined)n.textContent=label;svg.append(n);return n;};
     const line=(d,power,color,reverse=false)=>{
       make("path",{d,fill:"none",stroke:color,"stroke-width":2,opacity:.28});
@@ -2749,25 +2749,25 @@ class SajTOUDynamicCard extends HTMLElement {
       p.style.animationDirection=reverse?"reverse":"normal";
     };
     const label=(x,y,t,size=12,color="currentColor",weight="normal")=>make("text",{x,y,fill:color,"font-size":size,"font-weight":weight,"text-anchor":"middle"},t);
-    const node=(x,y,color,name,power,status,icon)=>{
-      make("rect",{x:x-54,y:y-43,width:108,height:86,rx:13,fill:color,"fill-opacity":.08,stroke:color,"stroke-opacity":.6});
-      make("path",{d:icon,transform:"translate("+x+" "+(y-24)+")",stroke:color,"stroke-width":1.8,fill:"none","stroke-linejoin":"round","stroke-linecap":"round"});
-      label(x,y+1,name,12);label(x,y+19,fmtPower(power),16,color,"bold");label(x,y+34,status,10);
+    const node=(x,y,color,name,power,status,icon,details)=>{
+      make("rect",{x:x-70,y:y-58,width:140,height:116,rx:13,fill:color,"fill-opacity":.08,stroke:color,"stroke-opacity":.6});
+      make("path",{d:icon,transform:"translate("+x+" "+(y-39)+")",stroke:color,"stroke-width":1.8,fill:"none","stroke-linejoin":"round","stroke-linecap":"round"});
+      label(x,y-15,name,12);label(x,y+3,fmtPower(power),16,color,"bold");label(x,y+17,status,10);make("path",{d:`M${x-58} ${y+23} H${x+58}`,stroke:color,opacity:.3});details.forEach((t,i)=>label(x,y+34+i*10,t,9));
     };
     const yellow="#d49b00",purple="#9474d9",blue="#328bd0",green="#259b62";
-    line("M180 92 V143",solar,yellow);
-    line("M112 165 H158",grid,purple,grid!==null&&grid<0);
-    line("M202 165 H248",home,blue);
-    line("M180 187 V238",battery,green,battery!==null&&battery>0);
-    node(180,49,yellow,"Solar PV",solar,solar===null?"Unavailable":solar>15?"Generating":"Idle","M-17 8 L-12 -10 H12 L17 8 Z M-14 -1 H14 M-5 -10 L-6 8 M5 -10 L6 8 M0 8 V13 M-8 13 H8");
-    node(58,165,purple,"Grid",grid,grid===null?"Unavailable":grid>15?"Import*":grid< -15?"Export*":"Idle","M-13 13 L0 -15 L13 13 M-8 2 H8 M-12 -5 H12 M-8 2 L13 13 M8 2 L-13 13");
-    node(302,165,blue,"Home",home,home===null?"Unavailable":"Consumption","M-15 0 L0 -13 L15 0 M-11 -3 V12 H11 V-3 M-3 12 V3 H3 V12");
-    node(180,281,green,"Battery"+(soc===null?"":" · "+soc.toFixed(0)+"%"),battery,battery===null?"Unavailable":battery>15?"Discharging":battery< -15?"Charging":"Idle","M-17 -8 H15 V8 H-17 Z M15 -3 H19 V3 H15 M-12 0 H10");
-    make("circle",{cx:180,cy:165,r:22,fill:"var(--card-background-color, #fff)",stroke:"var(--divider-color, #999)","stroke-width":2});
-    make("path",{d:"M167 165 Q173 151 180 165 T193 165",fill:"none",stroke:"currentColor","stroke-width":2});
-    label(180,207,"SAJ H2",11);
-    const style=el("style",null,".livePowerFlow{margin:12px 0;text-align:center}.livePowerFlow svg{display:block;width:100%;max-width:540px;margin:auto;overflow:visible}.sajFlowMoving{animation:sajLiveFlow 1s linear infinite}@keyframes sajLiveFlow{to{stroke-dashoffset:-28}}@media(prefers-reduced-motion:reduce){.sajFlowMoving{animation:none}}");
-    add(box,style,el("h3",null,"Live Power Flow"),svg,el("div","muted","Instantaneous power · *Grid direction provisional"));
+    line("M230 122 V188",solar,yellow);
+    line("M144 210 H208",grid,purple,grid!==null&&grid<0);
+    line("M252 210 H316",home,blue);
+    line("M230 232 V298",battery,green,battery!==null&&battery>0);
+    node(230,64,yellow,"Solar PV",solar,solar===null?"Unavailable":solar>15?"Generating":"Idle","M-17 8 L-12 -10 H12 L17 8 Z M-14 -1 H14 M-5 -10 L-6 8 M5 -10 L6 8 M0 8 V13 M-8 13 H8",["Generated today: "+fmtTodayKwh(monitorToday.solar)]);
+    node(74,210,purple,"Grid",grid,grid===null?"Unavailable":grid>15?"Import*":grid< -15?"Export*":"Idle","M-13 13 L0 -15 L13 13 M-8 2 H8 M-12 -5 H12 M-8 2 L13 13 M8 2 L-13 13",["Imported: "+fmtTodayKwh(gridToday.import),"Exported: "+fmtTodayKwh(gridToday.export)]);
+    node(386,210,blue,"Home",home,home===null?"Unavailable":"Consumption","M-15 0 L0 -13 L15 0 M-11 -3 V12 H11 V-3 M-3 12 V3 H3 V12",["Used today: "+fmtTodayKwh(monitorToday.home)]);
+    node(230,356,green,"Battery"+(soc===null?"":" · "+soc.toFixed(0)+"%"),battery,battery===null?"Unavailable":battery>15?"Discharging":battery< -15?"Charging":"Idle","M-17 -8 H15 V8 H-17 Z M15 -3 H19 V3 H15 M-12 0 H10",["Stored: "+fmtEnergy(values.stored),"Charged: "+fmtTodayKwh(monitorToday.charge),"Discharged: "+fmtTodayKwh(monitorToday.discharge)]);
+    make("circle",{cx:230,cy:210,r:22,fill:"var(--card-background-color, #fff)",stroke:"var(--divider-color, #999)","stroke-width":2});
+    make("path",{d:"M217 210 Q223 196 230 210 T243 210",fill:"none",stroke:"currentColor","stroke-width":2});
+    label(230,253,"SAJ H2",11);
+    const style=el("style",null,".livePowerFlow{margin:12px 0;text-align:center}.livePowerFlow svg{display:block;width:100%;max-width:760px;margin:auto;overflow:visible}.sajFlowMoving{animation:sajLiveFlow 1s linear infinite}@keyframes sajLiveFlow{to{stroke-dashoffset:-28}}@media(prefers-reduced-motion:reduce){.sajFlowMoving{animation:none}}");
+    add(box,style,el("h3",null,"Live Power Flow"),svg,el("div","muted","Live power · Energy today (kWh) · *Grid direction provisional"));
     return box;
   }
   _energyOverview(){
@@ -2810,53 +2810,6 @@ class SajTOUDynamicCard extends HTMLElement {
     }
     const solar=values.solar,home=values.home,battery=values.battery;
     const imp=values.gridImport,exp=values.gridExport;
-    const batteryStatus=battery===null?"Unavailable":
-      battery>15?"Discharging ↗":battery< -15?"Charging ↙":"Idle";
-    const gridStatus=imp!==null&&imp>15?"Import":
-      exp!==null&&exp>15?"Export":
-      imp!==null&&exp!==null?"No net exchange":"Direction not available";
-    add(panel,this._livePowerFlow(values));
-    const tableWrap=el("div","flowScroll");
-    const table=el("table","flowTable");
-    const head=el("thead");
-    const hr=el("tr");
-    for(const title of ["☀️ Solar","🏠 House","🔋 Battery","⚡ Grid","🔮 Forecast"])
-      add(hr,el("th",null,title));
-    const forecastHeader=hr.lastElementChild;
-    if(forecastHeader){
-      forecastHeader.title="Open forecast details";
-      forecastHeader.style.cursor="pointer";
-      forecastHeader.tabIndex=0;
-      forecastHeader.setAttribute("role","button");
-      forecastHeader.addEventListener("click",()=>this._goPage("forecast"));
-      forecastHeader.addEventListener("keydown",event=>{
-        if(event.key==="Enter"||event.key===" "){event.preventDefault();this._goPage("forecast");}
-      });
-    }
-    add(head,hr);add(table,head);
-    const body=el("tbody");
-    const r1=el("tr","flowNumbers");
-    for(const cell of [
-      fmtPower(solar),fmtPower(home),fmtPower(battery),
-      fmtPower(imp===null&&exp===null?null:Math.max(imp||0,exp||0)),
-      values.outlook===null?"—":fmtEnergy(values.outlook)+" Today"
-    ]) add(r1,el("td",null,cell));
-    const r2=el("tr");
-    for(const cell of [
-      solar===null?"—":"Generating",
-      home===null?"—":"Using",
-      batteryStatus,
-      gridStatus,
-      values.remaining===null?"—":fmtEnergy(values.remaining)+" remaining"
-    ]) add(r2,el("td",null,cell));
-    const r3=el("tr");
-    const socLabel=values.soc===null?"—":values.soc.toFixed(1)+"% SOC";
-    for(const cell of [
-      "","",
-      socLabel+" · "+fmtEnergy(values.stored)+" stored",
-      exp===null?"—":fmtPower(exp)+" export",
-      values.tomorrow===null?"—":fmtEnergy(values.tomorrow)+" tomorrow"
-    ])add(r3,el("td",null,cell));
     const monitorToday={
       solar:nativeTodayEnergy(hass,"solar"),
       home:nativeTodayEnergy(hass,"home"),
@@ -2873,80 +2826,17 @@ class SajTOUDynamicCard extends HTMLElement {
     const expectedByNow=typeof model.today==="number"&&
       typeof model.remaining_today==="number"?
       Math.max(0,model.today-model.remaining_today):null;
-    const totalsRow=el("tr","flowDailyTotals");
-    const detailCell=(label,rows,note)=>{
-      const td=el("td");
-      const labelEl=el("strong","flowDailyLabel",label);
-      add(td,labelEl);
-      for(const [name,value] of rows){
-        const item=el("div","flowDailyLine");
-        if(name)add(item,el("span","flowDailyName",name));
-        add(item,el("b",null,fmtTodayKwh(value)));
-        td.append(item);
-      }
-      if(note)td.title=note;
-      return td;
-    };
-    add(totalsRow,
-      detailCell("Today so far",[["Generated",monitorToday.solar]],
-        "Inverter daily solar generation counter (kWh)"),
-      detailCell("Today so far",[["Used",monitorToday.home]],
-        "Inverter daily home consumption counter (kWh)"),
-      detailCell("Today so far",[
-        ["Charged",monitorToday.charge],
-        ["Discharged",monitorToday.discharge]],
-        "Separate inverter daily charged and discharged energy counters (kWh)"),
-      detailCell("Today so far",[
-        ["Imported",gridToday.import],
-        ["Exported",gridToday.export]],
-        "Estimated from recorded grid power since monitoring started today; provisional direction and coverage"),
-      detailCell("Forecast by now",[["Expected",expectedByNow]],
-        "Today's modeled full-day forecast minus remaining expected energy. Not measured generation")
-    );
-    add(body,r1,r2,r3,totalsRow);add(table,body);add(tableWrap,table);
-    // Battery first: mode, SOC, and stored energy above the power bars.
-    if(values.soc!==null){
-      const socBox=el("div","socFlow");
-      const top=el("div","socFlowTop");
-      const mode=hass.states?.[SAFE_ENERGY_IDS.safeMode]?.state;
-      const status=mode && !["unknown","unavailable"].includes(mode)?
-        mode+" · ":"";
-      add(top,el("span",null,"Battery"),
-        el("strong",null,status+values.soc.toFixed(1)+"% · "+
-          fmtEnergy(values.stored)+" stored"));
-      const track=el("div","flowGraphTrack");
-      const fill=el("div","flowGraphFill");
-      fill.style.width=Math.max(0,Math.min(100,values.soc))+"%";
-      track.append(fill);add(socBox,top,track);add(panel,socBox);
+    add(panel,this._livePowerFlow(values,monitorToday,gridToday));
+    const forecastStrip=el("div","forecastStats");
+    for(const [name,value] of [["Today",values.outlook],["Remaining",values.remaining],["Tomorrow",values.tomorrow],["Expected by now",expectedByNow]]){
+      const item=el("button","forecastStat");item.type="button";
+      item.addEventListener("click",()=>this._goPage("forecast"));
+      add(item,el("span","muted",name),el("b",null,fmtEnergy(value)));
+      forecastStrip.append(item);
     }
-    // Relative bar lengths use only current wattage values, not invented
-    // energy-routing predictions or guessed historical samples.
-    const powerItems=[
-      ["Solar",solar],["House",home],["Battery",battery===null?null:Math.abs(battery)],
-      ["Grid",imp===null&&exp===null?null:Math.max(imp||0,exp||0)]
-    ];
-    const maximum=Math.max(1,...powerItems.map(([,v])=>v===null?0:Math.abs(v)));
-    const graph=el("div","flowGraph");
-    for(const [label,value] of powerItems){
-      const cell=el("div","flowGraphCell");
-      const caption=el("div","flowGraphCaption");
-      add(caption,el("span",null,label),el("b",null,fmtPower(value)));
-      const track=el("div","flowGraphTrack");
-      const fill=el("div","flowGraphFill");
-      fill.style.width=value===null?"0%":
-        Math.min(100,Math.max(0,Math.abs(value)/maximum*100))+"%";
-      track.append(fill);add(cell,caption,track);graph.append(cell);
-    }
-    add(panel,graph);
-    add(panel,tableWrap);
-    // Keep forecast values in the table clickable as requested.
-    for(const tr of [r1,r2,r3,totalsRow]){
-      const cell=tr.lastElementChild;
-      if(cell){
-        cell.style.cursor="pointer";cell.title="View solar forecast";
-        cell.addEventListener("click",()=>this._goPage("forecast"));
-      }
-    }
+    const mode=hass.states?.[SAFE_ENERGY_IDS.safeMode]?.state;
+    if(mode&&!["unknown","unavailable"].includes(mode))add(panel,el("div","muted","Operating mode: "+mode));
+    add(panel,forecastStrip);
     add(panel,el("div","flowFoot",
       "Today kWh: inverter daily counters; grid kWh is a partial-coverage power-integrated estimate. "+
       "Forecast by now is modeled, not measured. Grid import/export direction is provisional. "+
