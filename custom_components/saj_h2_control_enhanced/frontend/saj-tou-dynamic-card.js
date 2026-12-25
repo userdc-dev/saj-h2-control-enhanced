@@ -1382,6 +1382,9 @@ class SajTOUDynamicCard extends HTMLElement {
       stats.append(item);
     }
     add(section,stats);
+    const hourly=Array.isArray(data.hourly_today)?data.hourly_today:[];
+    add(section,el("h3",null,"Actual vs projected · Today"));
+    add(section,this._actualProjectedChart(hourly));
     if(data.updated)add(section,el("p","muted",
       "Forecast updated: "+formatLocalTime(data.updated)));
     add(section,el("p","muted",
@@ -1492,9 +1495,6 @@ class SajTOUDynamicCard extends HTMLElement {
     }
     if(!daily.length)add(days,el("p","muted","Forecast pending weather service response."));
     add(section,days,dayTooltip);
-    const hourly=Array.isArray(data.hourly_today)?data.hourly_today:[];
-    add(section,el("h3",null,"Actual vs projected · Today"));
-    add(section,this._actualProjectedChart(hourly));
     const hoursDetail=el("details","forecastHourly");
     add(hoursDetail,el("summary","costDetailsSummary",
       "Hourly forecast · "+hourly.length+" time slots (hover for readings)"));
