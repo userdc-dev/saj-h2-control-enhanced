@@ -2211,11 +2211,11 @@ class SajTOUDynamicCard extends HTMLElement {
     if(this._historyError)add(panel,el("p","bad",this._historyError));
     return panel;
   }
-  _drawHistoryPlot(svg,tooltip,{start,now,width,height,L,R,activeKeys,series,labels,colors}){
+  _drawHistoryPlot(svg,tooltip,{start,now,width,height,L,R,activeKeys,series:recorded,labels,colors}){
     const T=22,B=height-46;
     let maxRaw=0,minRaw=0;
-    const visible={};
-    for(const [key,points] of Object.entries(series)){
+    const series={};
+    for(const [key,points] of Object.entries(recorded)){
       if(!activeKeys.includes(key.startsWith("grid")?"grid":key))continue;
       // Recorder series are sorted once when fetched. Bound work to this view.
       let lo=0,hi=points.length;
@@ -2228,7 +2228,7 @@ class SajTOUDynamicCard extends HTMLElement {
         const kw=points[last++].y/(key==="gridExport"?-1000:1000);
         maxRaw=Math.max(maxRaw,kw);minRaw=Math.min(minRaw,kw);
       }
-      visible[key]=points.slice(lo,last);
+      series[key]=points.slice(lo,last);
     }
     // Rounded human-readable major intervals: 0.5, 1, 2, 5, 10, ... kW
     const niceStep=(v)=>{
@@ -2318,12 +2318,12 @@ class SajTOUDynamicCard extends HTMLElement {
           "stroke-opacity":".96","stroke-linejoin":"round","stroke-linecap":"round"});
       }
     };
-    if(activeKeys.includes("solar"))plot(visible.solar,colors.solar);
-    if(activeKeys.includes("home"))plot(visible.home,colors.home);
-    if(activeKeys.includes("battery"))plot(visible.battery,colors.battery);
+    if(activeKeys.includes("solar"))plot(series.solar,colors.solar);
+    if(activeKeys.includes("home"))plot(series.home,colors.home);
+    if(activeKeys.includes("battery"))plot(series.battery,colors.battery);
     if(activeKeys.includes("grid")){
-      plot(visible.gridImport,colors.grid);
-      plot(visible.gridExport,colors.grid,true);
+      plot(series.gridImport,colors.grid);
+      plot(series.gridExport,colors.grid,true);
     }
     // Use the closest real Recorder sample for each series.
     const visibleHours=(now-start)/3600000;
@@ -2374,11 +2374,11 @@ class SajTOUDynamicCard extends HTMLElement {
           month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})+
         " · nearest actual readings"));
       const readings={
-        solar:nearest(series.solar,snap),home:nearest(series.home,snap),
-        battery:nearest(series.battery,snap)
+        solar:nearest(recorded.solar,snap),home:nearest(recorded.home,snap),
+        battery:nearest(recorded.battery,snap)
       };
-      const imp=nearest(series.gridImport,snap);
-      const exp=nearest(series.gridExport,snap);
+      const imp=nearest(recorded.gridImport,snap);
+      const exp=nearest(recorded.gridExport,snap);
       // The grid import/export entities record independently: an unchanged
       // zero-valued import sensor may have NO nearby Recorder event while
       // export has fresh samples (and vice versa). The plotted purple lines
