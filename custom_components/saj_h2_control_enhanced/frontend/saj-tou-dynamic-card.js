@@ -1763,9 +1763,25 @@ class SajTOUDynamicCard extends HTMLElement {
       previous=item;
     }
     const peak=Math.max(1,...projected.map(v=>v.kwh),...actual.map(v=>v.kwh));
+    const fullStart=midnightMs,fullSpan=24*3600000,fullEnd=fullStart+fullSpan,minimumSpan=300000;
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const tooltip=el("div","historyTooltip forecastTooltip");
+    const hint=el("p","historyZoomHint","Drag to zoom · Double-click to zoom or reset · Click or tap a time for + / − · Ctrl + scroll or pinch to zoom");
+    const anchorLabel=el("div","historyAnchor");add(description,anchorLabel);
+    const controls=el("div","historyRangeControls");
+    const makeButton=(label,factor)=>{const button=el("button","historyZoomButton",label);button.type="button";button.addEventListener("click",()=>factor?zoomAt(factor,this._forecastAnchor??(start+end)/2):reset());return button;};
+    const plus=makeButton("+",1/1.5),minus=makeButton("−",1.5),restore=makeButton("Reset",0);
+    add(controls,plus,minus,restore);add(heading,controls);
+    let start=fullStart,end=fullEnd,plot,width=960,height=360;
+    const L=63,right=()=>width-22;
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const getView=()=>({start,end});
+    const reset=()=>change(fullStart,fullEnd);
+    const zoomAt=(factor,t)=>{t=clamp(t,start,end);const span=clamp((end-start)*factor,minimumSpan,fullSpan);const next=t-(t-start)/(end-start)*span;change(next,next+span,t);};
+    const draw=()=>{
     const ns="http://www.w3.org/2000/svg";
-    const svg=document.createElementNS(ns,"svg");
-    svg.setAttribute("viewBox","0 0 920 300");
+    svg.replaceChildren();
+    svg.setAttribute("viewBox","0 0 "+width+" "+height);
     svg.setAttribute("class","historySvg forecastSvg");
     svg.setAttribute("role","img");
     svg.setAttribute("tabindex","0");
@@ -1778,8 +1794,8 @@ class SajTOUDynamicCard extends HTMLElement {
       svg.append(node);
       return node;
     };
-    const L=48,R=896,T=20,B=252;
-    const x=h=>L+Math.max(0,Math.min(24,h))/24*(R-L);
+    const R=right(),T=20,B=height-46;
+    const x=h=>L+(midnightMs+h*3600000-start)/(end-start)*(R-L);
     const y=k=>B-Math.max(0,Math.min(1,k/peak))*(B-T);
     for(let i=0;i<=4;i++){
       const level=peak*i/4,yy=y(level);
@@ -1789,11 +1805,13 @@ class SajTOUDynamicCard extends HTMLElement {
         "fill-opacity":".75","font-size":12,"text-anchor":"end"},level.toFixed(0));
     }
     shape("text",{x:12,y:13,fill:"currentColor","font-size":12},"kWh");
-    for(let h=0;h<=24;h+=4){
+    const ticks=Math.max(1,Math.min(8,Math.floor((R-L)/110)));
+    for(let i=0;i<=ticks;i++){
+      const h=(start-midnightMs+(end-start)*i/ticks)/3600000;
       const xx=x(h);
-      shape("text",{x:xx,y:278,fill:"currentColor","font-size":12,
-        "text-anchor":h===0?"start":h===24?"end":"middle"},
-        String(h).padStart(2,"0")+":00");
+      shape("text",{x:xx,y:B+29,fill:"currentColor","font-size":12,
+        "text-anchor":i===0?"start":i===ticks?"end":"middle"},
+        new Date(midnightMs+h*3600000).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",hour12:false}));
     }
     const actualChunks=[];
     let chunk=[],last=null;
@@ -1804,6 +1822,8 @@ class SajTOUDynamicCard extends HTMLElement {
       chunk.push(sample);last=sample.t;
     }
     if(chunk.length)actualChunks.push(chunk);
+    const clipId="forecast-plot-clip";
+    const defs=shape("defs",{});const clip=document.createElementNS(ns,"clipPath");clip.setAttribute("id",clipId);const clipRect=document.createElementNS(ns,"rect");for(const [k,v] of Object.entries({x:L,y:T,width:R-L,height:B-T}))clipRect.setAttribute(k,String(v));clip.append(clipRect);defs.append(clip);
     const paths=[
       {series:[projected],color:"#eab54c"},
       {series:actualChunks,color:"#55a4ed"}
@@ -1814,7 +1834,7 @@ class SajTOUDynamicCard extends HTMLElement {
         const d=points.map((pt,i)=>(i?"L":"M")+x(pt.hour).toFixed(1)+","+
           y(pt.kwh).toFixed(1)).join(" ");
         shape("path",{d,stroke:pathGroup.color,"stroke-width":2.7,fill:"none",
-          "stroke-linecap":"round","stroke-linejoin":"round"});
+          "stroke-linecap":"round","stroke-linejoin":"round","clip-path":"url(#"+clipId+")"});
       }
     }
     const cursor=shape("line",{x1:L,y1:T,x2:L,y2:B,
@@ -1830,7 +1850,7 @@ class SajTOUDynamicCard extends HTMLElement {
     // just where a colored line happens to be drawn.
     shape("rect",{x:L,y:T,width:R-L,height:B-T,fill:"transparent",
       "pointer-events":"all"});
-    const tooltip=el("div","historyTooltip forecastTooltip");
+    tooltip.replaceChildren();
     tooltip.setAttribute("role","status");
     tooltip.textContent="Hover or tap the graph for values at a chosen time (5-minute cursor).";
     const findRecorded=(time)=>{
@@ -1847,9 +1867,9 @@ class SajTOUDynamicCard extends HTMLElement {
     };
     const fmtTime=t=>new Date(t).toLocaleTimeString(undefined,
       {hour:"2-digit",minute:"2-digit"});
-    const showAt=(fraction)=>{
+    const showAt=(epoch)=>{
       const hour=Math.max(0,Math.min(24,
-        Math.round(fraction*24*12)/12));
+        Math.round((epoch-midnightMs)/300000)/12));
       const t=midnightMs+hour*3600000;
       const prior=projected.filter(pt=>pt.hour<=hour).at(-1);
       const measured=findRecorded(t);
@@ -1857,10 +1877,10 @@ class SajTOUDynamicCard extends HTMLElement {
       cursor.setAttribute("x1",cursorX);
       cursor.setAttribute("x2",cursorX);
       cursor.setAttribute("visibility","visible");
-      expectedDot.setAttribute("visibility",prior?"visible":"hidden");
+      expectedDot.setAttribute("visibility",prior&&x(prior.hour)>=L&&x(prior.hour)<=R?"visible":"hidden");
       if(prior){expectedDot.setAttribute("cx",x(prior.hour));
         expectedDot.setAttribute("cy",y(prior.kwh));}
-      actualDot.setAttribute("visibility",measured?"visible":"hidden");
+      actualDot.setAttribute("visibility",measured&&x(measured.hour)>=L&&x(measured.hour)<=R?"visible":"hidden");
       if(measured){actualDot.setAttribute("cx",x(measured.hour));
         actualDot.setAttribute("cy",y(measured.kwh));}
       tooltip.replaceChildren();
@@ -1876,35 +1896,197 @@ class SajTOUDynamicCard extends HTMLElement {
       reported.style.color="#55a4ed";
       add(tooltip,expected,reported);
     };
-    let keyboardFraction=0;
-    svg.addEventListener("pointermove",event=>{
-      const bounds=svg.getBoundingClientRect();
-      if(!bounds.width)return;
-      const position=(event.clientX-bounds.left)/bounds.width*920;
-      if(position<L||position>R)return;
-      keyboardFraction=(position-L)/(R-L);
-      showAt(keyboardFraction);
+    const selection=shape("rect",{x:L,y:T,width:0,height:B-T,fill:"#55a4ed","fill-opacity":".18",visibility:"hidden","pointer-events":"none"});
+    return {showAt,x:t=>x((t-midnightMs)/3600000),selection,intervalMs:300000,hide:()=>{for(const n of [cursor,actualDot,expectedDot])n.setAttribute("visibility","hidden");}};
+    };
+    const selectTime=t=>{
+      this._forecastAnchor=t;
+      anchorLabel.textContent=t==null?"":"Zoom at "+new Date(t).toLocaleString(undefined,
+        {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    };
+    const paint=()=>{
+      svg.replaceChildren();
+      tooltip.replaceChildren();
+      plot=draw();
+      const t=this._forecastCursorEpoch??this._forecastAnchor;
+      if(t!=null&&t>=start&&t<=end)plot.showAt(t);
+      plus.disabled=end-start<=minimumSpan+1;
+      minus.disabled=end-start>=fullSpan-1;
+      restore.disabled=minus.disabled&&this._forecastAnchor==null;
+      slider.update();
+    };
+    const change=(a,b,anchor=null)=>{
+      const span=clamp(b-a,minimumSpan,fullSpan);
+      start=clamp(a,fullStart,fullEnd-span);
+      end=start+span;
+      this._forecastViewport=span>=fullSpan-1?null:{start,end};
+      this._forecastCursorEpoch=anchor;
+      selectTime(anchor);
+      paint();
+    };
+    const slider=historyNavigator(fullStart,fullEnd,minimumSpan,getView,change);
+    add(panel,hint,svg,slider.rail,tooltip);
+    const prior=this._forecastViewport;
+    if(prior&&prior.end>prior.start){
+      const span=clamp(prior.end-prior.start,minimumSpan,fullSpan);
+      start=clamp(prior.start,fullStart,fullEnd-span);
+      end=start+span;
+    }
+    const anchor=this._forecastAnchor;
+    selectTime(anchor!=null&&anchor>=start&&anchor<=end?anchor:null);
+    paint();
+    // Keep text readable on a phone and use the available plot width on a desktop.
+    if(typeof ResizeObserver!=="undefined"){
+      const observer=new ResizeObserver(entries=>{
+        const box=entries[0].contentRect;
+        if(!box.width||!box.height)return;
+        const w=Math.max(260,Math.round(box.width)),h=Math.round(box.height);
+        if(w===width&&h===height)return;
+        width=w;height=h;paint();
+      });
+      observer.observe(svg);
+    }
+    const pointerX=event=>{
+      // An SVG constrained by CSS max-height may have wide letterboxing.
+      // A simple percentage of rect.width is therefore NOT its plot x value.
+      try{
+        const matrix=svg.getScreenCTM?.(),point=svg.createSVGPoint?.();
+        if(matrix&&point&&typeof matrix.inverse==="function"){
+          point.x=event.clientX;point.y=event.clientY??0;
+          const local=point.matrixTransform(matrix.inverse());
+          if(Number.isFinite(local.x))return local.x;
+        }
+      }catch(_err){ /* support partial SVG APIs via geometry fallback */ }
+      const rect=svg.getBoundingClientRect();
+      const scale=Math.min(rect.width/width,rect.height/height);
+      if(!Number.isFinite(scale)||scale<=0)return NaN;
+      const leftPad=(rect.width-width*scale)/2;
+      return (event.clientX-rect.left-leftPad)/scale;
+    };
+    const timeAt=(event,clip=false)=>{
+      const px=pointerX(event);
+      if(!Number.isFinite(px)||(!clip&&(px<L||px>right())))return null;
+      return start+clamp((px-L)/(right()-L),0,1)*(end-start);
+    };
+    const pointers=new Map();
+    let drag=null,pinch=null,lastTap=null;
+    const inspect=t=>{
+      selectTime(t);
+      plot.showAt(t);
+      restore.disabled=false;
+    };
+    const toggle=t=>{
+      if(this._forecastViewport){reset();return;}
+      const span=fullSpan*.3;
+      change(t-span/2,t+span/2,t);
+    };
+    const hide=()=>{
+      if(this._forecastAnchor!=null)plot.showAt(this._forecastAnchor);
+      else plot.hide();
+    };
+    svg.addEventListener("pointerdown",e=>{
+      if(e.button>0||pointers.size>=2)return;
+      const t=timeAt(e);
+      if(t===null)return;
+      svg.setPointerCapture?.(e.pointerId);
+      pointers.set(e.pointerId,pointerX(e));
+      if(pointers.size===2){
+        const [a,b]=pointers.values();
+        drag=lastTap=null;
+        plot.selection.setAttribute("visibility","hidden");
+        pinch={distance:Math.max(1,Math.abs(a-b)),span:end-start,
+          time:start+((a+b)/2-L)/(right()-L)*(end-start)};
+        return;
+      }
+      drag={id:e.pointerId,t,x:e.clientX,origin:pointerX(e),start,end,touch:e.pointerType==="touch"};
+      inspect(t);
     });
-    svg.addEventListener("pointerdown",event=>{
-      const bounds=svg.getBoundingClientRect();
-      if(!bounds.width)return;
-      const position=(event.clientX-bounds.left)/bounds.width*920;
-      keyboardFraction=Math.max(0,Math.min(1,(position-L)/(R-L)));
-      showAt(keyboardFraction);
+    const panTouch=e=>{
+      const dx=(pointerX(e)-drag.origin)/(right()-L)*(drag.end-drag.start);
+      change(drag.start-dx,drag.end-dx);
+    };
+    svg.addEventListener("pointermove",e=>{
+      if(pointers.has(e.pointerId))pointers.set(e.pointerId,pointerX(e));
+      if(pinch){
+        const [a,b]=pointers.values();
+        const span=clamp(pinch.span*pinch.distance/Math.max(1,Math.abs(a-b)),minimumSpan,fullSpan);
+        const left=pinch.time-((a+b)/2-L)/(right()-L)*span;
+        change(left,left+span);
+        return;
+      }
+      if(drag){
+        if(e.pointerId!==drag.id||(Math.abs(e.clientX-drag.x)<8&&!drag.moved))return;
+        drag.moved=true;
+        if(drag.touch&&drag.end-drag.start<fullSpan){panTouch(e);return;}
+        const t=timeAt(e,true);
+        if(drag.touch){inspect(t);return;}
+        const x1=plot.x(drag.t),x2=plot.x(t);
+        plot.selection.setAttribute("x",Math.min(x1,x2));
+        plot.selection.setAttribute("width",Math.abs(x2-x1));
+        plot.selection.setAttribute("visibility","visible");
+        plot.showAt(t);
+        return;
+      }
+      if(pointers.size)return;
+      const t=timeAt(e);
+      if(t===null)hide();else plot.showAt(t);
     });
-    svg.addEventListener("pointerleave",()=>{
-      cursor.setAttribute("visibility","hidden");
-      actualDot.setAttribute("visibility","hidden");
-      expectedDot.setAttribute("visibility","hidden");
+    const finish=(e,cancel)=>{
+      if(!pointers.delete(e.pointerId))return;
+      pinch=null;
+      const press=drag;
+      drag=null;
+      plot.selection.setAttribute("visibility","hidden");
+      if(cancel||!press){lastTap=null;hide();return;}
+      const t=timeAt(e,true);
+      if(t===null)return;
+      if(Math.abs(e.clientX-press.x)>=8||press.moved){
+        lastTap=null;
+        if(!press.touch&&Math.abs(e.clientX-press.x)>=8){
+          const left=Math.min(t,press.t),right=Math.max(t,press.t);
+          const span=Math.max(minimumSpan,right-left);
+          change((left+right-span)/2,(left+right+span)/2);
+        }
+        return;
+      }
+      if(!press.touch)return;
+      if(lastTap&&e.timeStamp-lastTap.time<350&&Math.abs(lastTap.x-e.clientX)<24){
+        lastTap=null;toggle(t);
+      }else lastTap={time:e.timeStamp,x:e.clientX};
+    };
+    svg.addEventListener("pointerup",e=>finish(e,false));
+    svg.addEventListener("pointercancel",e=>finish(e,true));
+    svg.addEventListener("lostpointercapture",e=>finish(e,true));
+    svg.addEventListener("pointerleave",()=>{if(!pointers.size)hide();});
+    svg.addEventListener("dblclick",e=>{
+      const t=timeAt(e);
+      if(t===null||e.sourceCapabilities?.firesTouchEvents)return;
+      e.preventDefault();toggle(t);
     });
-    svg.addEventListener("keydown",event=>{
-      if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
-      event.preventDefault();
-      keyboardFraction=Math.max(0,Math.min(1,keyboardFraction+
-        (event.key==="ArrowRight"?1:-1)/288));
-      showAt(keyboardFraction);
+    svg.addEventListener("wheel",e=>{
+      const t=timeAt(e);
+      if(t===null)return;
+      if(e.ctrlKey||e.metaKey){
+        e.preventDefault();
+        if(e.deltaY)zoomAt(e.deltaY<0?1/1.4:1.4,t);
+        return;
+      }
+      const dx=e.shiftKey?(e.deltaX||e.deltaY):e.deltaX;
+      if(!this._forecastViewport||!dx||(!e.shiftKey&&Math.abs(dx)<Math.abs(e.deltaY)))return;
+      e.preventDefault();
+      const shift=dx*(e.deltaMode===1?16:1)*(end-start)/(right()-L);
+      change(start+shift,end+shift);
+    },{passive:false});
+    svg.addEventListener("keydown",e=>{
+      const t=this._forecastCursorEpoch??this._forecastAnchor;
+      if(e.key==="Escape")reset();
+      else if(e.key==="+"||e.key==="="||e.key==="-")
+        zoomAt(e.key==="-"?1.5:1/1.5,t??(start+end)/2);
+      else if(e.key==="ArrowLeft"||e.key==="ArrowRight")
+        inspect(clamp((t??end)+(e.key==="ArrowRight"?1:-1)*plot.intervalMs,start,end));
+      else return;
+      e.preventDefault();
     });
-    add(panel,svg,tooltip);
     add(panel,el("p","historyFoot",
       "Yellow: forecast from hourly irradiance. Blue: solar energy integrated from available Recorder power samples"+
       (records.length?" since "+fmtTime(records[0].t):" (waiting for samples)")+
