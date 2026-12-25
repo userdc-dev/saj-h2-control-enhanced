@@ -1778,6 +1778,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const getView=()=>({start,end});
     const reset=()=>change(fullStart,fullEnd);
     const zoomAt=(factor,t)=>{t=clamp(t,start,end);const span=clamp((end-start)*factor,minimumSpan,fullSpan);const next=t-(t-start)/(end-start)*span;change(next,next+span,t);};
+    const fmtTime=t=>new Date(t).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
     const draw=()=>{
     const ns="http://www.w3.org/2000/svg";
     svg.replaceChildren();
@@ -1865,8 +1866,7 @@ class SajTOUDynamicCard extends HTMLElement {
         Math.abs(b.t-time)<Math.abs(a.t-time)?b:a,null);
       return nearest&&Math.abs(nearest.t-time)<=10*60000?nearest:null;
     };
-    const fmtTime=t=>new Date(t).toLocaleTimeString(undefined,
-      {hour:"2-digit",minute:"2-digit"});
+
     const showAt=(epoch)=>{
       const hour=Math.max(0,Math.min(24,
         Math.round((epoch-midnightMs)/300000)/12));
