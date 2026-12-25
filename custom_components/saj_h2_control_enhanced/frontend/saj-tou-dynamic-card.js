@@ -2828,9 +2828,12 @@ class SajTOUDynamicCard extends HTMLElement {
       Math.max(0,model.today-model.remaining_today):null;
     add(panel,this._livePowerFlow(values,monitorToday,gridToday));
     const forecastStrip=el("div","forecastStats");
-    for(const [name,value] of [["Today",values.outlook],["Remaining",values.remaining],["Tomorrow",values.tomorrow],["Expected by now",expectedByNow]]){
+    for(const [name,value,period] of [["Today",values.outlook,"Today"],["Remaining",values.remaining,"Remaining today"],["Tomorrow",values.tomorrow,"Tomorrow"],["Expected by now",expectedByNow,"Today"]]){
       const item=el("button","forecastStat");item.type="button";
-      item.addEventListener("click",()=>this._goPage("forecast"));
+      item.addEventListener("click",()=>{
+        this._forecastPeriod=period;
+        this._goPage("forecast");
+      });
       add(item,el("span","muted",name),el("b",null,fmtEnergy(value)));
       forecastStrip.append(item);
     }
