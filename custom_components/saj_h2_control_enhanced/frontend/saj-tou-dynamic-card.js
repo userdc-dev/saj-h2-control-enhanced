@@ -1993,8 +1993,8 @@ class SajTOUDynamicCard extends HTMLElement {
       const valid=points.filter(p=>p.t>=start&&p.t<=now).sort((a,b)=>a.t-b.t);
       if(!valid.length)return;
       // Time-gap boundaries prevent long lines across missing recorder data.
-      const maxGap=this._historyHours<=1/6?90*1000:
-        this._historyHours>=168?4*3600000:45*60000;
+      const maxGap=visibleHours<=1/6?90*1000:
+        visibleHours>=168?4*3600000:45*60000;
       let chunks=[],chunk=[],last=null;
       for(const p of valid){
         if(last!==null&&p.t-last>maxGap&&chunk.length){chunks.push(chunk);chunk=[];}
