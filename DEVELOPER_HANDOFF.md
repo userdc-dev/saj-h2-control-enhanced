@@ -12,6 +12,10 @@
 >
 > **Brand spelling preference:** call the SAJ mobile application **elekeeper** (lowercase) in all new messages and UI. Older archive entries may use the old capitalization.
 
+## v0.5.30 — Optional standalone SAJ Energy dashboard retirement
+
+Owner requested removal of the old SAJ Energy panel (`saj-safe-monitor/monitor`) while keeping the unified SAJ TOU Control panel as the only SAJ dashboard. The separately installed monitor has grid totals and forecast state that must not be replaced by the older bundled code. The opt-in installer flag `--retire-legacy-dashboard` requires HA stopped and `SAJ_HA_STOPPED=1`. The migration backs up affected files, matches the known older monitor frontend creation function and the exact generated legacy dashboard layout, then disables only that function and removes only the legacy route record. It never removes resources or edits monitor sensors, forecast storage, Recorder, TOU layouts or inverter settings. Unknown/customized code or layout is refused. The old layout file is retained for recovery. Normal installation remains unchanged. See installation guide for offline migration and backup recovery; hardware installation must be verified by the owner.
+
 ## v0.5.29 — Preserved dashboard design and release preparation (2026-12-25)
 
 The user-approved design checkpoint is `1cb4baa84a90a317c473133f73acac17cff1bd32` on `checkpoint/2026-12-25-v0.5.29`. The release keeps the live energy diagram, forecast layout and power-history design, all five series legend switches, zoom/pan/inspect interactions and separate SOC percent axis. Versioned frontend registration, exact previous-layout migration and async interval wrappers were corrected for release. The existing read-only monitor, entity IDs, Recorder history and existing guarded inverter write paths remain unchanged. VPP is rehearsal-only.

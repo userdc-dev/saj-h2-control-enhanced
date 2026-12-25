@@ -1,3 +1,10 @@
+## v0.5.30 — Retire legacy SAJ Energy dashboard (opt-in offline migration)
+
+- Preserve v0.5.29 design and all five history legend switches. Upgrade only exact generated dashboard layouts from v0.5.28/v0.5.29.
+- Add `--retire-legacy-dashboard`: with HA stopped, back up affected files, disable the known legacy standalone dashboard creation function and remove only the original `saj-safe-monitor` dashboard route record. Preserve the backed-up original layout and all other dashboard records/resources; reject customized or unknown layouts/code.
+- Preserve existing monitor sensors, code, grid totals, forecast state, Recorder, TOU settings and inverter protections. No Modbus operations. Normal installation remains unchanged.
+- Add offline tests for idempotence, backup, exact-only migration, unknown/customized refusal and no recreation.
+
 ## v0.5.29 — Live energy and historic graph design (2026-12-25)
 
 - Preserve the approved live power-flow diagram, revised forecast tiles and historic graph. Solar, House, Battery, Grid and Battery SOC have independent legend switches; SOC uses a separate 0–100% axis and preserves explicit unavailable gaps. Zoom buttons, drag, pan, pinch, keyboard and actual sample inspection remain.

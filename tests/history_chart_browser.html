@@ -13,7 +13,7 @@ customElements.define("saj-tou-dynamic-card", LegacyResource);
 const verify = (ok,message)=>{if(!ok)throw Error(message);};
 try {
   verify(customElements.get("saj-tou-dynamic-card")===LegacyResource,"overwrote a legacy registration");
-  const currentTag="saj-h2-control-v0529";
+  const currentTag="saj-h2-control-v0530";
   verify(customElements.get(currentTag),"current card lost to legacy resource");
   for(const width of [1450,360]){
     const card=document.createElement(currentTag);
@@ -27,7 +27,7 @@ try {
     style.textContent=".historySvg{display:block;width:100%;height:340px}.historyRail{position:relative;height:28px}";
     root.append(style,card._historyChart());
     const svg=root.querySelector("svg"), [plus,minus,reset]=root.querySelectorAll("button");
-    verify(root.textContent.includes("v0.5.29"),"missing build label");
+    verify(root.textContent.includes("v0.5.30"),"missing build label");
     verify(plus.textContent==="+" && !plus.disabled && minus.textContent==="−","missing zoom controls");
     // Synthetic pointers have no OS capture. Leave SVG transforms and hit coordinates real.
     svg.setPointerCapture=()=>{};

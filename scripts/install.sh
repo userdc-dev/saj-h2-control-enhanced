@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # One-repo, zero-YAML installer for SAJ H2 Control Enhanced + bundled Safe Monitor.
-# Usage: bash scripts/install.sh /path/to/homeassistant/config [--control-only]
+# Usage: bash scripts/install.sh /path/to/homeassistant/config [--control-only|--retire-legacy-dashboard]
 set -euo pipefail
 if [[ $# -lt 1 || $# -gt 2 || ! -d "$1" ]]; then
-  echo "Usage: bash scripts/install.sh /path/to/homeassistant/config [--control-only]" >&2
+  echo "Usage: bash scripts/install.sh /path/to/homeassistant/config [--control-only|--retire-legacy-dashboard]" >&2
   exit 2
 fi
 HA_CONFIG="$(cd "$1" && pwd -P)"
-if [[ $# -eq 2 && "$2" != "--control-only" ]]; then
+if [[ $# -eq 2 && "$2" != "--control-only" && "$2" != "--retire-legacy-dashboard" ]]; then
   echo "Unsupported option: $2" >&2
   exit 2
 fi
@@ -55,7 +55,15 @@ mkdir -p "$components"
 control_dest="$components/saj_h2_control_enhanced"
 monitor_dest="$components/saj_h2_safe"
 
-# Never modify an existing independently installed read-only monitor.
+# Explicit offline migration; never edit live HA storage.
+if [[ "${2:-}" == "--retire-legacy-dashboard" ]]; then
+  command -v python3 >/dev/null || { echo "Missing python3" >&2; exit 1; }
+  [[ "${SAJ_HA_STOPPED:-}" == "1" ]] || { echo "Stop Home Assistant first; set SAJ_HA_STOPPED=1 only when stopped." >&2; exit 1; }
+  [[ -s "$root/scripts/retire_legacy_dashboard.py" ]] || { echo "Missing migration script" >&2; exit 1; }
+  python3 "$root/scripts/retire_legacy_dashboard.py" "$HA_CONFIG" --ha-stopped
+fi
+
+# Preserve existing monitor files, except the explicitly retired dashboard function.
 if [[ "${2:-}" != "--control-only" ]]; then
   if [[ -e "$monitor_dest" ]]; then
     echo "Existing SAJ H2 Safe Monitor detected; preserving it unchanged."
