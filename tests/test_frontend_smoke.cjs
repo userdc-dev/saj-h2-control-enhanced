@@ -236,11 +236,13 @@ async function main(){
     assert.ok(live.textContent.includes(label),label);
   const tiles=findAll(energy,"button").filter(n=>n.className==="forecastStat");
   assert.equal(tiles.length,4);
-  assert.ok(tiles[3].textContent.includes("40.00 kWh"));
+  assert.ok(find(energy,"energyVisualGrid"));
+  assert.ok(find(energy,"energyForecastPanel"));
+  assert.ok(tiles[0].textContent.includes("40.00 kWh"));
   const originalGo=card._goPage;
   let page;
   card._goPage=p=>{page=p;};
-  for(const [i,period] of ["Today","Remaining today","Tomorrow","Today"].entries()){
+  for(const [i,period] of ["Today","Remaining today","Today","Tomorrow"].entries()){
     tiles[i].listeners.click();
     assert.equal(page,"forecast");
     assert.equal(card._forecastPeriod,period);
