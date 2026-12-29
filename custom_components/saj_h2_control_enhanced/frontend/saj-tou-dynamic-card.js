@@ -10,6 +10,9 @@
 const CARD_VERSION = "0.5.49";
 const TAG = "saj-h2-control-v"+CARD_VERSION.replaceAll(".","");
 const LEGACY_TAG = "saj-tou-dynamic-card";
+// Dashboards store the build-specific card type. Keep older saved dashboards
+// working when the frontend asset is upgraded in place.
+const LEGACY_BUILD_TAGS = ["saj-h2-control-v0547","saj-h2-control-v0531"];
 if (customElements.get(TAG)) return;
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const SAFE_ENERGY_IDS={
@@ -4389,6 +4392,11 @@ class SajTOUDynamicCard extends HTMLElement {
   }
 }
 customElements.define(TAG,SajTOUDynamicCard);
+for(const legacyTag of LEGACY_BUILD_TAGS){
+  if(!customElements.get(legacyTag)){
+    customElements.define(legacyTag,class extends SajTOUDynamicCard {});
+  }
+}
 if(!customElements.get(LEGACY_TAG)){
   customElements.define(LEGACY_TAG,class extends SajTOUDynamicCard {});
 }else{

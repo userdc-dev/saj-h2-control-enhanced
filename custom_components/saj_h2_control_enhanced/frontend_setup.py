@@ -15,6 +15,12 @@ CARD_URL = "/saj-h2-tou/v0549/saj-tou-dynamic-card.js"
 CARD_PATH = "/saj-h2-tou/v0549/saj-tou-dynamic-card.js"
 FLOW_CARD_URL = "/saj-h2-tou/v0549/saj-live-power-flow-card.js"
 FLOW_CARD_PATH = "/saj-h2-tou/v0549/saj-live-power-flow-card.js"
+# Keep resources saved by earlier releases valid after an in-place upgrade.
+LEGACY_CARD_PATHS = (
+    "/saj-h2-tou/v0527/saj-tou-dynamic-card.js",
+    "/saj-h2-tou/v0531/saj-tou-dynamic-card.js",
+    "/saj-h2-tou/v0547/saj-tou-dynamic-card.js",
+)
 DASHBOARD_PATH = "saj-tou-control"
 
 
@@ -22,9 +28,11 @@ async def async_register_frontend(hass):
     """Serve card via integration path; no manual /config/www copy."""
     try:
         frontend = Path(__file__).parent / "frontend"
+        card_path = str(frontend / "saj-tou-dynamic-card.js")
         await hass.http.async_register_static_paths(
             [
-                StaticPathConfig(CARD_PATH, str(frontend / "saj-tou-dynamic-card.js"), False),
+                StaticPathConfig(CARD_PATH, card_path, False),
+                *(StaticPathConfig(path, card_path, False) for path in LEGACY_CARD_PATHS),
                 StaticPathConfig(FLOW_CARD_PATH, str(frontend / "saj-live-power-flow-card.js"), False),
             ]
         )

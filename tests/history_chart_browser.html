@@ -15,6 +15,7 @@ try {
   verify(customElements.get("saj-tou-dynamic-card")===LegacyResource,"overwrote a legacy registration");
   const currentTag="saj-h2-control-v0549";
   verify(customElements.get(currentTag),"current card lost to legacy resource");
+  verify(customElements.get("saj-h2-control-v0547"),"saved v0.5.47 dashboard card lost compatibility");
   for(const width of [1450,360]){
     const card=document.createElement(currentTag);
     document.body.append(card);
