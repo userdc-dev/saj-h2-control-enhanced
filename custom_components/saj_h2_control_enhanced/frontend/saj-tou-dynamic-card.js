@@ -346,29 +346,46 @@ const CSS = [
   "@media(max-width:520px){.energyGuideCompact .guideSummary{flex-direction:column;align-items:flex-start}.guideGrid{padding:4px 9px 12px}}",
   ".energyEntity{font-size:11px;color:var(--secondary-text-color,#bbb);overflow-wrap:anywhere;display:block}",
   ".costNotice{padding:10px 12px;border-left:3px solid var(--warning-color,#d6ae57);background:rgba(128,128,128,.035);border-radius:0 7px 7px 0;font-size:12px;line-height:1.65;margin:12px 0}",
+  ".costPage{max-width:1280px;margin:0 auto;padding:2px 8px 26px}",
+  ".costPage>.forecastHeader{padding:4px 2px 10px;margin:0 0 8px;border-bottom:1px solid var(--divider-color,#34383d)}",
+  ".costPage>.forecastHeader h2{font-size:20px;letter-spacing:-.2px}",
+  ".costPage>.forecastHeader .muted{font-size:11px}",
+  ".costPage>.costNotice{margin:10px 0;padding:9px 12px;font-size:11px;line-height:1.45}",
+  ".costPage .tariffActive{border:0;border-left:3px solid var(--control-accent,#16b9b1);border-radius:7px;background:rgba(22,185,177,.08);padding:9px 12px;font-size:11px;line-height:1.5}",
   ".costPage .costDetail{margin:16px 0 20px}",
   ".costBreakdown,.costEditorShell{border:1px solid var(--divider-color,#464b50);border-radius:12px;margin:14px 0;overflow:hidden}",
   ".costDetailsSummary{padding:14px 16px;cursor:pointer;font-size:13px;font-weight:650}",
   ".costBreakdown[open] > .costDetailsSummary,.costEditorShell[open] > .costDetailsSummary{border-bottom:1px solid var(--divider-color,#45494d)}",
   ".costBreakdown .costDetail,.costBreakdown .costStatGrid{margin:12px;}",
   ".costEditorShell .costSettings{margin:0;border:0;border-radius:0}",
-  ".costPage .costStatGrid{grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}",
-  ".costPage .costStat strong{font-size:19px}",
+  ".costPage .costStatGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0 14px}",
+  ".costPage .costStat{padding:12px 14px;min-height:68px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018))}",
+  ".costPage .costStat strong{font-size:20px;margin:5px 0 3px}",
   ".costPage .costStat small{max-width:260px}",
+  ".costPage .costDetail{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+  ".costPage .costDetail .pane{padding:14px 15px;background:rgba(255,255,255,.018)}",
+  ".costPage .costDetail .pane h3{font-size:14px;margin:0 0 10px}",
+  ".costPage .costDetail .pane p.costMetric{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding:6px 0;border-top:1px solid rgba(128,128,128,.16);font-size:11px;line-height:1.35}",
+  ".costPage .costDetail .pane p.costMetric span{color:var(--secondary-text-color,#b7bcc2)}",
+  ".costPage .costDetail .pane p.costMetric strong{font-size:11px;font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}",
+  ".costPage .costDetail .pane p.costCoverage{margin:9px 0 0;font-size:10px;line-height:1.45}",
+  ".costPage .costDetail .pane h4{margin:14px 0 7px;font-size:12px}",
+  ".costPage .costBreakdown .costStatGrid{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 12px}",
+  ".costPage .costBreakdown .costDetail{margin:10px 12px 12px}",
 
   ".costPage .costSettings h3{font-size:17px}",
-  ".tariffSubsection{border:1px solid var(--divider-color,#424750);border-radius:12px;padding:15px;margin:18px 0;background:rgba(125,125,125,.025)}",
+  ".tariffSubsection{border:1px solid var(--divider-color,#424750);border-radius:12px;padding:13px;margin:12px 0;background:rgba(125,125,125,.025)}",
   ".tariffSubsection h3{margin-bottom:9px}.tariffSubsection .muted{line-height:1.6}",
-  ".tariffCategory{border:1px solid var(--divider-color,#444);border-radius:11px;padding:13px;margin:14px 0}",
+  ".tariffCategory{border:1px solid var(--divider-color,#444);border-radius:11px;padding:11px;margin:10px 0}",
   ".tariffCategoryHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
-  ".tariffWindow{padding:11px;border:1px solid var(--divider-color,#41454b);border-radius:10px;margin:10px 0;background:rgba(110,110,110,.025)}",
+  ".tariffWindow{padding:9px;border:1px solid var(--divider-color,#41454b);border-radius:9px;margin:8px 0;background:rgba(110,110,110,.025)}",
   ".tariffWindowTimes{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}",
   ".tariffWindowTimes .tariffField{min-width:130px;flex:1}",
-  ".tariffWindowTimes input{min-height:42px}",
+  ".tariffWindowTimes input{min-height:36px}",
   ".tariffField{display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:0}",
-  ".tariffField input,.tariffField select{width:100%;box-sizing:border-box;min-height:42px}",
-  ".tariffDays{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 9px}",
-  ".tariffDay{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--divider-color,#45484c);border-radius:9px;padding:7px 9px;cursor:pointer}",
+  ".tariffField input,.tariffField select{width:100%;box-sizing:border-box;min-height:36px}",
+  ".tariffDays{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0 7px}",
+  ".tariffDay{display:inline-flex;align-items:center;gap:5px;font-size:11px;border:1px solid var(--divider-color,#45484c);border-radius:7px;padding:5px 7px;cursor:pointer}",
   ".tariffDay input{margin:0;accent-color:var(--primary-color,#16b9b1)}",
   ".tariffPresets{display:flex;gap:6px;flex-wrap:wrap}",
   ".tariffPresets button{font-size:11px;padding:6px 9px}",
@@ -379,6 +396,7 @@ const CSS = [
   ".tariffActions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}",
   ".costBandLine{padding-left:9px;border-left:2px solid var(--primary-color,#16b9b1);font-variant-numeric:tabular-nums}",
   ".tariffActive{font-size:12px;font-weight:600;padding:11px 12px;border:1px solid var(--divider-color,#444);border-radius:10px;line-height:1.7;color:var(--primary-text-color,#fff);background:rgba(40,170,190,.045)}",
+  "@media(max-width:760px){.costPage .costStatGrid,.costPage .costDetail,.costPage .costBreakdown .costStatGrid{grid-template-columns:1fr}.costPage .costDetail .pane p.costMetric{font-size:12px}.costPage .costDetail .pane p.costMetric strong{font-size:12px}}",
   "@media(max-width:650px){.tariffSubsection{padding:11px}.tariffCategory{padding:9px}.tariffWindow{padding:9px}.tariffDays{gap:5px}.tariffDay{padding:6px}}",
     ".forecastHistory{border:1px solid var(--divider-color,#555);padding:14px;border-radius:12px;margin-top:16px}",
   ".historyHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}",
@@ -1095,9 +1113,11 @@ class SajTOUDynamicCard extends HTMLElement {
           const rendered=typeof value!=="number"?"—":unit==="energy"?
             value.toFixed(3)+" kWh":unit==="days"?
             value.toFixed(0)+" day(s)":this._currency(value);
-          add(card,el("p",null,label+": "+rendered));
+          const metric=el("p","costMetric");
+          add(metric,el("span",null,label),el("strong",null,rendered));
+          add(card,metric);
         }
-        add(card,el("p","muted",
+        add(card,el("p","muted costCoverage",
           "Energy coverage: "+(Number(row.coverage_seconds||0)/3600).toFixed(1)+
           " h · Tariff-priced coverage: "+
           (Number(row.tariff_coverage_seconds||0)/3600).toFixed(1)+
