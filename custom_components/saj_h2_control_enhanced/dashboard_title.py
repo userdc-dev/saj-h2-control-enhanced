@@ -8,7 +8,23 @@ OLD_VIEW_TITLE = "Time of Use"
 NEW_VIEW_TITLE = "SAJ H2 Control"
 DASHBOARD_TITLE = "SAJ TOU Control"
 CARD_TYPE = "custom:saj-tou-dynamic-card"
-MANAGED_TYPE = "custom:saj-h2-control-v0531"
+MANAGED_TYPE = "custom:saj-h2-control-v0549"
+IMMEDIATE_PREVIOUS_TYPE = "custom:saj-h2-control-v0546"
+WEATHER_METADATA_PREVIOUS_TYPE = "custom:saj-h2-control-v0545"
+FORECAST_FIX_PREVIOUS_TYPE = "custom:saj-h2-control-v0544"
+EXPORT_READBACK_PREVIOUS_TYPE = "custom:saj-h2-control-v0543"
+INTERFACE_PREVIOUS_TYPE = "custom:saj-h2-control-v0542"
+RECOVERY_PREVIOUS_TYPE = "custom:saj-h2-control-v0541"
+GRAPH_PREVIOUS_TYPE = "custom:saj-h2-control-v0540"
+CYCLES_PREVIOUS_TYPE = "custom:saj-h2-control-v0539"
+COMPACT_PREVIOUS_TYPE = "custom:saj-h2-control-v0538"
+INSTALLED_PREVIOUS_TYPE = "custom:saj-h2-control-v0537"
+NOW_PREVIOUS_TYPE = "custom:saj-h2-control-v0536"
+TIMING_PREVIOUS_TYPE = "custom:saj-h2-control-v0535"
+LIVE_PREVIOUS_TYPE = "custom:saj-h2-control-v0534"
+REFRESH_PREVIOUS_TYPE = "custom:saj-h2-control-v0533"
+MODE_PREVIOUS_TYPE = "custom:saj-h2-control-v0532"
+EXPORT_PREVIOUS_TYPE = "custom:saj-h2-control-v0531"
 RECENT_PREVIOUS_TYPE = "custom:saj-h2-control-v0530"
 LATEST_PREVIOUS_TYPE = "custom:saj-h2-control-v0529"
 PREVIOUS_MANAGED_TYPE = "custom:saj-h2-control-v0528"
@@ -59,6 +75,54 @@ def migrate_generated_dashboard(config):
     view["cards"] = [{"type": CARD_TYPE}]
     normalized = migrate_generated_view_title(config) or config
     if normalized == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": IMMEDIATE_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": WEATHER_METADATA_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": FORECAST_FIX_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": EXPORT_READBACK_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": INTERFACE_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": RECOVERY_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": GRAPH_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": CYCLES_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": COMPACT_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": INSTALLED_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": NOW_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": TIMING_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": LIVE_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": REFRESH_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": MODE_PREVIOUS_TYPE}]
+    if config == legacy:
+        return generated_dashboard()
+    view["cards"] = [{"type": EXPORT_PREVIOUS_TYPE}]
+    if config == legacy:
         return generated_dashboard()
     view["cards"] = [{"type": PREVIOUS_MANAGED_TYPE}]
     if config == legacy:

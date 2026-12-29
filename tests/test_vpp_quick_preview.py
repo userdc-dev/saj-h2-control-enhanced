@@ -72,13 +72,18 @@ class VPPPreviewTests(unittest.TestCase):
         self.assertFalse(preview(direction="discharge",soc=5)["preflight_passed"])
         self.assertTrue(preview(direction="discharge",soc=50)["preflight_passed"])
 
-    def test_standby_and_weekend_not_armed(self):
+    def test_standby_blocked_saturday_verified_sunday_unverified(self):
         report=preview(snapshot(fallback=0))
         self.assertTrue(any("Self-consumption" in x for x in report["blockers"]))
         saturday=datetime(2026,11,7,11,0,tzinfo=TZ)
         weekend=preview(now=saturday)
-        self.assertFalse(weekend["preflight_passed"])
-        self.assertTrue(any("Saturday" in x for x in weekend["blockers"]))
+        self.assertTrue(weekend["preflight_passed"])
+        self.assertEqual(weekend["day_mask_raw"],32)
+        self.assertEqual(weekend["power_basis"],"grid_import_export_target")
+        self.assertTrue(weekend["live_blockers"])
+        sunday=preview(now=datetime(2026,11,8,11,0,tzinfo=TZ))
+        self.assertFalse(sunday["preflight_passed"])
+        self.assertTrue(any("Sunday" in x for x in sunday["blockers"]))
 
     def test_midnight_and_bad_input_blocked(self):
         now=datetime(2026,11,2,23,50,tzinfo=TZ)
@@ -101,8 +106,8 @@ class VPPPreviewTests(unittest.TestCase):
         self.assertNotIn('"start_vpp_dispatch"',entry)
         self.assertNotIn('"stop_vpp_dispatch"',entry)
         frontend=(COMP/"frontend"/"saj-tou-dynamic-card.js").read_text()
-        self.assertIn('"Preview max charge"',frontend)
-        self.assertIn('"Preview max discharge"',frontend)
+        self.assertIn('"Max charge"',frontend)
+        self.assertIn('"Max discharge"',frontend)
         self.assertIn('"supervised_self_consumption_pilot"',frontend)
         self.assertNotIn('service:"start_vpp_dispatch"',frontend)
 

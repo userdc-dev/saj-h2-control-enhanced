@@ -82,6 +82,7 @@ class SajEditableForecast(DataUpdateCoordinator):
         self.entry = entry
         self._forecast_hours = {}
         self._fetched_at = None
+        self.weather_error = None
         self._previous_settings = None
         self.learning_store=Store(hass,1,f"saj_h2_control_forecast_learning_{entry.entry_id}")
         self.factors={}
@@ -340,7 +341,11 @@ class SajEditableForecast(DataUpdateCoordinator):
                 pass
         self.history_busy=True
         self.history_error=None
-        self.history_calibration["status"]="Checking Home Assistant long-term statistics"
+        previous_calibration=dict(self.history_calibration)
+        previous_factors=dict(self.seasonal_factors)
+        previous_scores=dict(self.issued_scores)
+        previous_source=self.history_source
+        self.history_calibration={**self.history_calibration,"scan_status":"Checking Home Assistant long-term statistics"}
         self._publish_learning()
         try:
             settings=settings_for(self.entry)
@@ -352,6 +357,15 @@ class SajEditableForecast(DataUpdateCoordinator):
             self.issued_scores=evaluate_issued_forecasts(
                 self.issued_predictions,stat_power,tz)
             if len(stat_power)<28 or len(stat_soc)<28:
+                if previous_calibration.get("approved") and previous_factors:
+                    self.history_calibration={**previous_calibration,
+                        "last_scan_status":"Incomplete statistics; retained validated calibration"}
+                    self.seasonal_factors=previous_factors
+                    self.issued_scores=previous_scores
+                    self.history_error="Recent statistics were incomplete; keeping the validated model."
+                    await self._persist_learning()
+                    return {"status":"Retained previous validated calibration","approved":True,
+                            "retained_previous":True}
                 self.seasonal_factors={}
                 self.history_calibration={
                     "status":"Waiting for more long-term statistics",
@@ -378,10 +392,14 @@ class SajEditableForecast(DataUpdateCoordinator):
                     stat_power,stat_soc,groups,efficiency,
                     archives,tz,self.hass.config.latitude)
                 assessed=score_history(samples,quality)
-                self.history_calibration={
-                    k:v for k,v in assessed.items() if k!="factors"}
-                self.history_calibration["lookback_days"]=days
-                self.seasonal_factors=assessed["factors"] if assessed["approved"] else {}
+                if not assessed["approved"] and previous_calibration.get("approved") and previous_factors:
+                    self.history_calibration={**previous_calibration,
+                        "last_scan_status":"New candidate not approved; retained validated calibration"}
+                    self.seasonal_factors=previous_factors
+                else:
+                    self.history_calibration={k:v for k,v in assessed.items() if k!="factors"}
+                    self.history_calibration["lookback_days"]=days
+                    self.seasonal_factors=assessed["factors"] if assessed["approved"] else {}
             self.history_last_run=datetime.now(timezone.utc).isoformat()
             await self._persist_learning()
             self._reapply_forecast_factors()
@@ -391,7 +409,10 @@ class SajEditableForecast(DataUpdateCoordinator):
                     "issued_forecasts_scored":self.issued_scores.get("days_scored",0)}
         except Exception as exc:
             self.history_error=str(exc)[:240]
-            self.history_calibration["status"]="History scan unavailable"
+            self.history_calibration=previous_calibration
+            self.seasonal_factors=previous_factors
+            self.issued_scores=previous_scores
+            self.history_source=previous_source
             _LOGGER.warning("PV historical learning scan failed: %s",exc)
             return {"status":"History scan unavailable","error":self.history_error}
         finally:
@@ -408,6 +429,26 @@ class SajEditableForecast(DataUpdateCoordinator):
     def _publish_learning(self):
         if self.data:
             self.async_set_updated_data(self._make_snapshot(settings_for(self.entry)))
+        else:
+            # Learning is persisted independently of weather availability.
+            # Publish its metadata without fabricating a zero-kWh forecast or
+            # changing the failed weather coordinator into a successful one.
+            self.async_update_listeners()
+
+    def learning_snapshot(self):
+        return {
+            "clear_sky_hours": self.learned_hours,
+            "hourly_factors": dict(self.factors),
+            "status": "Calibrating" if self.learned_hours < 24 else "Learning active",
+            "limitation": "Clear hours and SOC curtailment guard; factors bounded 0.65–1.15. Historical reanalysis is not an archived forecast.",
+            "historical": dict(self.history_calibration),
+            "historical_source": self.history_source,
+            "historical_last_scan": self.history_last_run,
+            "historical_scanning": self.history_busy,
+            "historical_error": self.history_error,
+            "seasonal_factors": dict(self.seasonal_factors),
+            "issued_forecast_accuracy": dict(self.issued_scores),
+        }
 
     async def _group_weather(self, session, group):
         # Open-Meteo azimuth is -180..180 degrees relative to due south.
@@ -494,8 +535,10 @@ class SajEditableForecast(DataUpdateCoordinator):
             self._forecast_hours = hours
             self._previous_settings = settings_key
             self._fetched_at = datetime.now(timezone.utc)
+            self.weather_error = None
             self._save_issued_forecast(settings)
         except Exception as exc:
+            self.weather_error = str(exc)[:240]
             if not self._forecast_hours:
                 raise UpdateFailed(f"Editable forecast unavailable: {exc}") from exc
             _LOGGER.warning("Weather refresh failed; retaining last forecast: %s", exc)
@@ -534,19 +577,10 @@ class SajEditableForecast(DataUpdateCoordinator):
             "week": round(sum(v["kwh"] for v in daily), 2),
             "updated": self._fetched_at.isoformat() if self._fetched_at else None,
             "settings": settings,
-            "learning":{
-                "clear_sky_hours":self.learned_hours,
-                "hourly_factors":dict(self.factors),
-                "status":("Calibrating" if self.learned_hours<24 else "Learning active"),
-                "limitation":"Clear hours and SOC curtailment guard; factors bounded 0.65–1.15. Historical reanalysis is not an archived forecast.",
-                "historical":self.history_calibration,
-                "historical_source":self.history_source,
-                "historical_last_scan":self.history_last_run,
-                "historical_scanning":self.history_busy,
-                "historical_error":self.history_error,
-                "seasonal_factors":dict(self.seasonal_factors),
-                "issued_forecast_accuracy":self.issued_scores,
-            },
+            "learning":self.learning_snapshot(),
+            "weather_available":self.weather_error is None,
+            "forecast_data_available":bool(self._forecast_hours),
+            "weather_error":self.weather_error,
             "model": "Open-Meteo tilted irradiance; PV-side estimate; no AC clipping",
             "note": ("AC limit is displayed for system reference, not applied as a "
                      "PV production cap because DC battery charging can coexist with AC output."),

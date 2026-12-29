@@ -1,3 +1,74 @@
+supervised_tou_battery_export:
+  name: Allow or block battery export during TOU (LIVE WRITE)
+  description: >-
+    One confirmed change to the separate TOU battery-to-grid permission.
+    0 blocks battery export, 1 allows it during TOU discharge periods.
+    Preserves mode, fallback, all raw schedules and protection/export limits.
+    Full baseline comparison and double-read verification; no retry or rollback.
+  fields:
+    target:
+      name: Target permission (0 blocked, 1 allowed)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 1
+    expected_permission:
+      name: Current verified permission
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 1
+    expected_mode:
+      name: Current operating mode (0 or 1)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 1
+    expected_fallback:
+      name: Current outside-TOU fallback (0 or 1)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 1
+    expected_charge:
+      name: Current enabled charging slots
+      required: true
+      selector:
+        object:
+    expected_discharge:
+      name: Current enabled discharging slots
+      required: true
+      selector:
+        object:
+    confirmation:
+      name: Target-specific authorization
+      description: I ALLOW BATTERY EXPORT DURING TOU or I BLOCK BATTERY EXPORT DURING TOU
+      required: true
+      selector:
+        text:
+    device_model:
+      name: Verified inverter model
+      required: true
+      selector:
+        text:
+    control_firmware:
+      name: Verified control firmware
+      required: true
+      selector:
+        text:
+    entry_id:
+      name: Optional SAJ control entry ID
+      selector:
+        text:
+
 vpp_rehearsal_status:
   name: VPP safety supervisor status (read-only)
   description: >-
@@ -392,8 +463,9 @@ apply_schedules:
     exact confirmation, complete two-block preflight, then writes only
     differing register words individually with a complete double-read after
     each write. Editing, adding and disabling up to seven slots per direction
-    supported for Monday-Friday, non-overnight periods. Weekends and overnight
-    writes remain blocked until verified on this inverter. Multiple writes
+    supported for Monday-Sunday, non-overnight periods. Individual weekend bits
+    were inferred from combined readback; calendar-day execution is separate from
+    saved-value verification. A single period crossing midnight is blocked. Multiple writes
     are not atomic: on error, partial schedules may remain. No auto retry
     or rollback. Recheck in elekeeper.
   fields:
@@ -433,6 +505,121 @@ apply_schedules:
       required: true
       selector:
         object:
+    entry_id:
+      name: Optional control integration entry
+      required: false
+      selector:
+        text:
+
+inspect_export_control:
+  name: Inspect solar export controls (read only)
+  description: >-
+    Verify the commissioned inverter profile, double-read documented candidate
+    export-control words and verify unchanged TOU settings. Reports raw values
+    only; watts conversion and control behavior are not commissioned. Does not
+    change export limits, reduce solar generation or enable any live control.
+    Runs only on request; no additional polling is installed.
+  fields:
+    entry_id:
+      name: Optional SAJ control entry (required with multiple inverters)
+      required: false
+      selector:
+        text:
+
+get_automation_interface:
+  name: Discover automation interface (read only)
+  description: >-
+    Return API v1, actual entity registry IDs, cached TOU settings including
+    all seven slots per direction, action status, supported actions and units.
+    Sends no inverter commands and does not enable price/VPP automation.
+    Existing action services support unattended calls after automation setup;
+    their authorization fields are data, not interactive confirmation dialogs.
+  fields:
+    entry_id:
+      name: Optional SAJ control entry (required with multiple inverters)
+      required: false
+      selector:
+        text:
+
+start_vpp_action:
+  name: Start temporary battery action
+  description: >-
+    Start a confirmed maximum TOU charge or discharge window. Saves the full
+    original configuration before any command, adds a real temporary schedule,
+    and restores the original mode and raw schedules afterwards. Home Assistant
+    must stay online to remove weekly recurrence. Existing protections remain.
+    Automations can provide the authorization field without a human popup.
+  fields:
+    direction:
+      required: true
+      selector:
+        select:
+          options:
+            - charge
+            - discharge
+    duration_minutes:
+      name: Run for (minutes)
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1440
+          step: 1
+    delay_minutes:
+      name: Start in (minutes)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1440
+          step: 1
+    confirmation:
+      required: true
+      description: START TEMPORARY BATTERY ACTION AND RESTORE MY SETTINGS
+      selector:
+        text:
+    entry_id:
+      required: false
+      selector:
+        text:
+
+stop_vpp_action:
+  name: Stop temporary action and restore settings
+  description: >-
+    Check the current action, stop its temporary schedule, and restore its exact
+    saved mode and raw schedule words. Keeps outside-app changes using a
+    verified mode-only stop and reports when exact restoration was not possible. An
+    uncertain command is checked before recovery, never blindly retried.
+  fields:
+    entry_id:
+      required: false
+      selector:
+        text:
+
+adopt_vpp_safety_baseline:
+  name: Keep current schedules for VPP preview recovery
+  description: >-
+    Re-read the complete inverter schedule and keep it as the read-only rehearsal
+    baseline after an explicit changed-baseline verification. Updates only the
+    Home Assistant journal, preserving the previous baseline and audit trail.
+    Sends no inverter writes. Refuses stale hashes or an untrusted journal.
+  fields:
+    confirmation:
+      name: Exact confirmation
+      description: KEEP CURRENT SCHEDULES - NO INVERTER WRITES
+      required: true
+      selector:
+        text:
+    expected_baseline_hash:
+      name: Previously verified baseline fingerprint
+      required: true
+      selector:
+        text:
+    expected_current_hash:
+      name: Verified current schedule fingerprint
+      required: true
+      selector:
+        text:
     entry_id:
       name: Optional control integration entry
       required: false

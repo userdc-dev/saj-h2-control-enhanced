@@ -1,6 +1,210 @@
+## Unreleased — Isolated physical export commissioning tools
+
+- Add bounded zero/3 kW pilot, independent host recovery watchdog, named
+  read-only meter diagnostics and measured-response analysis. Every write is
+  journaled and restricted to the two export words; existing HA control remains
+  v0.5.47 and exposes no new writable export capability.
+- Owner app confirms raw 0 / mode 1 as 0 W / Total Power / On and raw 303 as
+  3000 W. Timed export limitation is Off and the meter is online. Completed
+  FC06 and FC16 trials failed to reduce actual export; exact restoration succeeded
+  in all four trials. No test remains active.
+  [Evidence and current comparison status](docs/SOLAR_EXPORT_LIVE_TEST_2026-12-27.md).
+
+## v0.5.49 — Searchable standalone live power-flow card
+
+- Add **SAJ Live Power Flow** as a standalone Lovelace card that appears in the
+  dashboard card picker after the integration loads its frontend.
+- Discover live power and energy entities by `saj_energy_role` metadata, with an
+  optional explicit entity map for multi-inverter dashboards. The card is
+  read-only and makes no service, WebSocket, or Modbus calls.
+- Publish recorded today totals on the energy-bridge entities, including
+  read-only battery charge and discharge estimates used by the diagram.
+
+## v0.5.47 — Keep saved learning visible during weather outages
+
+- Fix the HA availability boundary that still hid the forecast sensor's
+  discovery role, settings and saved learning after v0.5.46. Weather failures
+  leave numeric energy unknown and explicitly mark weather unavailable while
+  keeping independent saved metadata accessible.
+- Verify the live page shows 51 h / Validated / 42 predictions scored, preserve
+  all 44 issued records, and test real installed-HA attribute serialization.
+  [Details and evidence](docs/FORECAST_VISIBILITY_FIX_2026-12-27.md).
+
+## v0.5.46 — Separate saved calibration from weather availability
+
+- Publish learning snapshots independently of weather, avoid fabricated zero
+  hours for missing metadata, and retain validated models after failed or
+  insufficient rescans. HA's unavailable-entity filtering required the follow-up
+  v0.5.47 fix; v0.5.46 alone did not resolve the owner's live page.
+
+## v0.5.45 — Read-only inspection of candidate export controls
+
+- Add inspect_export_control and an export-readiness automation sensor. Read
+  the candidate register block twice and retain full settings/profile guards.
+  Installed inverter reads [1100,0,0], matching elekeeper Off. Active control
+  and power units remain unverified; no limiting write was made.
+
+## v0.5.44 — Stable automation identifiers and provider-neutral preparation
+
+- Add nine read-only automation entities with stable unique IDs for API version,
+  action state/direction/timing/duration/delay, restoration and all 14 TOU slots.
+- Add response-only `get_automation_interface`: resolves actual HA registry IDs,
+  lists existing action services/units/capabilities and returns cached settings.
+  No networking, refresh or inverter command occurs in discovery.
+- Preserve existing entities/unique IDs and command services. Document unattended
+  service calls, explicit configured authorization and the existing shared lock.
+- Define price-adapter metadata and tested signed AUD/kWh / c/kWh / AUD/MWh
+  conversion without confusing wholesale with retail or forecasts with actuals.
+- Record the owner's Amber/other VPP, AEMO/current/upcoming prices, future EV and
+  existing Panasonic climate-control goal. No price/provider/load optimizer is
+  installed or enabled; no appliance or battery action was started.
+- 222 Python tests discovered: 220 passed / two skips; Node/syntax and HA config
+  checks passed. Live registry contains all nine entities; actual HA discovery
+  response returned API v1, real IDs, read_only true / write_sent false. Source
+  hashes and unchanged complete inverter settings verified.
+
+## v0.5.43 — Draft recovery, schedule warnings and clear action results
+
+- Recover validated unsaved drafts from tab session storage, scoped to HA user
+  and inverter. Keep the original expected baseline; never auto-apply or rebase.
+  Show recovered/conflicting state and retain confirmed Save/discard behavior.
+- Flag shared-weekday overlaps across both directions, missing weekdays,
+  invalid power/time and overnight slot requirements beside the affected row.
+  Block Save before an unnecessary service call when local issues are present.
+- Add a once-per-second local countdown without rerendering focused editors,
+  using measured inverter-clock deadlines. Await actual restoration confirmation.
+  Refresh stale battery-readout status even if monitor callbacks stop.
+- Expose existing effective action timestamps and clear a previous run's clock
+  deadlines when queuing a new delayed action. Add compact Last action details.
+- 212 Python tests discovered: 210 passed / two skips; Node/JS checks and real
+  Chrome 360/800/1450 px matrix passed. HA config validation passed; installed
+  hashes and unchanged complete inverter settings verified. Live tab reload
+  recovered an unsaved row; overlap warnings disabled Save; test drafts cleared.
+- No live battery action was started. Remaining physical tests retain the
+  owner's daytime/no-paid-grid-charge constraints.
+
+## v0.5.42 — Cleaner Historic Data defaults
+
+- Default Battery power and Grid power to hidden. Solar, House usage and Battery
+  SOC stay selected; all five existing interactive legend toggles remain usable.
+- Installed and verified on the actual Energy page: both hidden initially,
+  separately enabled to show their traces, then returned to the clean view.
+- Node graph/legend smoke, JS syntax, seven dashboard migration checks and HA
+  configuration validation passed. Installed hashes and full unchanged inverter
+  readback verified. No inverter commands or schedule changes.
+
+## v0.5.41 — Compact charging/discharging schedule editors
+
+- Follow the owner's reference: remove repeated cycle heading, inline summary
+  metadata where space allows, group exact percentage/watts above the slider,
+  align weekday controls and move Remove to the bottom.
+- Show the saved baseline only for an edited row; retain overnight splitting,
+  direction-correct grid target labels, whole-minute input and draft/save guards.
+- Installed after backup/HA validation. Node, seven migration checks and actual
+  browser matrix at 360/800/1450 px passed, including all 14 rows and weekday edits.
+  Real Control page visually verified with one unsaved example row per direction.
+  No inverter schedule or operating setting changed during this layout update.
+
+## v0.5.40 — Compact Control page and recovery/accounting fixes
+
+- Show current Operating and Outside TOU badges beside connection status.
+  Combine quick actions/mode controls in one compact responsive panel, retain
+  expandable schedules below, and move normal explanations into About.
+- Show fresh battery power/SOC using existing monitor callbacks. Update only
+  the readout when those readings change, preserving focused inputs and drafts.
+- Do not count retained old power values as fresh energy during monitor failure;
+  break outage intervals without changing historical ledgers or daily supply fees.
+- Preserve outside-app edits on Stop with a verified mode-only stop and explicit
+  partial-restoration warning. Persist that intent across uncertain ACK/restart.
+- Reject fractional/boolean timing input instead of truncating it. Explain the
+  entirely-midnight-pause edge case before any write.
+- Installed with backup, HA validation and unchanged complete inverter readback.
+  Python/Node and 360/800/1450 px synthetic browser tests passed; live UI verified.
+  Physical Max charge and full-slot overnight testing remain pending.
+
+## v0.5.39 — Zero / Now defaults installed
+
+- Default Start in to **0 · Now**; Now ignores/disables its number. Run for stays
+  5 minutes by default. Only Minutes/Hours duration options remain.
+- Deployed and verified on the actual page after the earlier quota reset.
+
+## v0.5.38 — Now option and final timing UI (prepared locally)
+
+- Start in uses integer + Now / Minutes / Hours. Now disables and ignores the
+  integer; Run for keeps integer + Minutes / Hours. No Seconds or Days options.
+- Show the saved action's actual timing after browser reload. Disable schedule
+  editing while a quick action owns settings and use the actual slot number.
+- Python/Node/syntax tests pass. Final browser verification, owner-host deployment
+  and the live full-slot overnight test are pending an approval-review usage reset.
+
+## v0.5.36–v0.5.37 — Occupied slots, overnight runs and timing
+
+- Temporarily borrow required slots and pause usual schedules even at 7+7
+  capacity; restore exact original raw schedules/masks/mode afterwards.
+- Split overnight windows across 23:59/00:00, disclosing the one-minute pause.
+- Journal longer delays without early inverter changes; rebase against fresh
+  settings near the start. Cancel missed starts without commands.
+- Account for measured inverter-clock offset before automatic cleanup. Avoid
+  duplicating the already double-verified snapshot read around every command.
+- Actual five-minute discharge and automatic exact restoration passed on v0.5.35;
+  new full-capacity/overnight paths are offline-verified, awaiting the live test.
+
+## v0.5.35 — Live temporary battery actions and simple VPP controls
+
+- Owner explicitly requested working VPP actions from this page. Replace visible
+  previews/rehearsals with Start in, Run for, Max charge, Max discharge and Stop.
+- Journal and verify a real temporary TOU row; normal sensors automatically show
+  it below. Restore the exact raw schedule baseline and mode after completion/Stop.
+- Recover interrupted actions after restart, refuse unknown external changes,
+  retain uncertain-command evidence and prevent concurrent manual writes.
+- Keep existing battery/grid protections. Explain plainly that HA must be online
+  to remove weekly recurrence; no hardware one-shot/offline-cleanup claim.
+- Add live-action transport/persistence tests and simplify the responsive page.
+  See `docs/VPP_LIVE_ACTIONS.md` for installed and electrical verification.
+
+## v0.5.34 — Automatic live checks for mode buttons
+
+- Mode buttons await a real inverter scan automatically before confirmation;
+  stale browser readings no longer require Refresh. Already-selected mode is a
+  verified read-only no-op; cancellation sends no mode command.
+- Compact expandable summaries make all 7+7 schedules easier to scan.
+- Fix obsolete read-only rehearsal baseline recovery without inverter writes;
+  preserve prior evidence and refuse stale fingerprints or untrusted journals.
+- Live mode checks verified TOU in 3.2 s and Self-consumption in 2.8 s, with
+  unchanged schedules/fallback. These are settings timings, not battery response.
+
+## v0.5.33 — Faster local confirmation and honest TOU power labels
+
+- Relabel schedule power as Grid import/export target (TOU), including accessible slider descriptions and saved-value labels. The paired watts are elekeeper settings, not a promise of battery-only power.
+- Explain that solar, home load, SOC and inverter limits affect battery watts. Normal TOU pricing and battery-controlled BMS TOU are distinct in the manufacturer guide; support for the latter is not verified on this firmware.
+- No new inverter writes or automatic power compensation. Upgrade exact generated dashboards to v0533 while preserving custom layouts.
+- Check mode and export-permission readback immediately after acknowledgement;
+  wait only between later read-only checks. Preserve exactly one command attempt,
+  full verification and no retry/rollback. No five-minute command cooldown exists.
+- Return measured mode command-acknowledgement and settings-verification durations;
+  show the latter separately from actual battery response. Do not promise instant
+  actuation or override BMS limits.
+- Require the commissioned live raw identity and main/control firmware before an
+  export-permission write; caller-supplied model strings alone do not authorize it.
+
+## v0.5.32 — Explicit TOU battery export permission
+
+- Read and display the separate TOU battery-to-grid permission at `0x3660`.
+  The Control page offers one confirmed, guarded setting change; saving schedules
+  does not enable it automatically. Unknown/stale readback and unsaved drafts block it.
+- Verify unchanged full raw schedules, mode and fallback around a single write;
+  share the existing command lock, with no retry or automatic rollback.
+- Add eight transport/safety tests and frontend confirmation/readback regressions;
+  migrate only exact generated dashboards to the versioned v0532 resource.
+- Record manufacturer protocol evidence, the owner's five-minute app delay and
+  installed verification in `docs/TOU_BATTERY_EXPORT.md`. Actual battery cycling
+  remains a separate field check.
+
 ## v0.5.31 — Service selector and TOU conflict safety fix
 
+- Add all-127-weekday-mask and full 7+7 schedule save/edit/remove regressions plus full-capacity browser checks. Record the owner-authorized live 7+7 test, measured PV/grid response, limits of battery-cycle verification and verified cleanup in `docs/TOU_MAX_SCHEDULE_TEST_2026-12-26.md`; no new control writes or runtime changes.
 - Field verification follow-up: keep the mobile forecast graph at a readable height; clear obsolete schedule errors when discarding drafts; correct the TOU pause/restore validation message.
+- Fix controls incorrectly disabling immediately after fresh HA updates when the server clock leads the browser slightly. Allow up to five seconds of future skew; retain stale-data blocking and direct backend preflight.
 - Normalize schedule transport failures into actionable manual-review errors, log interrupted/cancelled write attempts without retries or restoration, and reject malformed weekday data cleanly.
 - Add real-browser all-tab/editor regressions at 360/1450 px, additional simulated transaction failures, Linux/Windows CI and LF packaging rules. Full hardware write verification remains approval-gated.
 - Correct both VPP duration selectors to use string-valued YAML options, matching Home Assistant's service selector schema. Backend duration validation still accepts only 5, 10 or 60 minutes.

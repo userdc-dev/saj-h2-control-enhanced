@@ -260,6 +260,81 @@ class FullScheduleTests(unittest.TestCase):
             self.assertIn(0x6046, [step.value for step in plan.steps])
         asyncio.run(run())
 
+    def test_all_127_weekday_combinations_save_in_both_directions(self):
+        async def run():
+            for mask in range(1, 128):
+                fake = FakeModbus(mode=1)
+                data = inputs()
+                days = [name for name, bit in engine.BITS.items() if mask & bit]
+                data['proposed_charge'][0].update(start='08:00', end='08:30', days=days)
+                data['proposed_discharge'][0].update(start='18:00', end='18:30', days=days)
+                with self.subTest(mask=mask):
+                    await engine.execute_plan(
+                        host='127.0.0.1', port=502, confirmation=engine.CONFIRM_PHRASE,
+                        device_model='H2-10K-S3-A', control_firmware='v2.018',
+                        transport=lambda *a, **k: fake, sleep=no_wait, **data)
+                    config = (await engine.read_full(fake))[2]
+                    self.assertEqual(config.charge_slots[0].day_mask, mask)
+                    self.assertEqual(config.discharge_slots[0].day_mask, mask)
+                    self.assertEqual(config.mode, 1)
+                    self.assertEqual(config.fallback, 1)
+        asyncio.run(run())
+
+    def test_full_seven_plus_seven_multiday_cycles_edit_remove_and_resave(self):
+        async def run():
+            fake = FakeModbus(mode=1)
+            # Start with empty masks but preserve real stale disabled words.
+            fake.registers[0x3604] = fake.registers[0x3605] = 0
+            groups = [['Mon', 'Sat'], ['Tue', 'Thu', 'Sat'], ['Wed', 'Fri', 'Sat'],
+                      ['Sat', 'Sun'], ['Mon', 'Wed', 'Fri', 'Sat'],
+                      ['Tue', 'Thu', 'Sat', 'Sun'], list(engine.BITS)]
+            def clock(minutes):
+                return f'{minutes // 60:02d}:{minutes % 60:02d}'
+            desired = {
+                'charge': [dict(slot=i+1, start=clock(747+i*4), end=clock(749+i*4),
+                                days=days, percent=50) for i, days in enumerate(groups)],
+                'discharge': [dict(slot=i+1, start=clock(745+i*4), end=clock(747+i*4),
+                                   days=days, percent=50) for i, days in enumerate(groups)],
+            }
+            async def save():
+                snapshot = await engine.read_full(fake)
+                data = dict(expected_charge=engine.active_rows(snapshot[2], 'charge'),
+                            expected_discharge=engine.active_rows(snapshot[2], 'discharge'),
+                            proposed_charge=desired['charge'], proposed_discharge=desired['discharge'])
+                result = await engine.execute_plan(
+                    host='127.0.0.1', port=502, confirmation=engine.CONFIRM_PHRASE,
+                    device_model='H2-10K-S3-A', control_firmware='v2.018',
+                    transport=lambda *a, **k: fake, sleep=no_wait, **data)
+                config = (await engine.read_full(fake))[2]
+                for direction in ('charge', 'discharge'):
+                    expected = [dict(slot=r['slot'], start=r['start'], end=r['end'],
+                                     day_mask=sum(engine.BITS[d] for d in r['days']),
+                                     percent=r['percent']) for r in desired[direction]]
+                    self.assertEqual(engine.active_rows(config, direction), expected)
+                self.assertEqual((config.mode, config.fallback), (1, 1))
+                return result, config
+            result, config = await save()
+            self.assertEqual(result['registers_written'], 44)
+            self.assertEqual((config.charge_mask, config.discharge_mask), (127, 127))
+            self.assertEqual(fake.writes[-3:], [(0x3604, 127), (0x3605, 127), (0x3647, 1)])
+            before = len(fake.writes)
+            self.assertEqual((await save())[0]['status'], 'NO_CHANGE')
+            self.assertEqual(len(fake.writes), before)
+            # Exercise all fourteen enabled slots again, not just allocation.
+            for direction in desired:
+                for row in desired[direction]:
+                    row['days'] = ['Fri', 'Sat', 'Sun']
+                    row['percent'] = 35 + row['slot']
+            await save()
+            for direction in desired:
+                desired[direction] = [r for r in desired[direction] if r['slot'] % 2]
+            _, config = await save()
+            self.assertEqual((config.charge_mask, config.discharge_mask), (85, 85))
+            desired['charge'] = desired['discharge'] = []
+            _, config = await save()
+            self.assertEqual((config.charge_mask, config.discharge_mask), (0, 0))
+        asyncio.run(run())
+
     def test_tou_mode_paused_and_restored_after_verified_schedule_writes(self):
         async def run():
             fake=FakeModbus(mode=1)

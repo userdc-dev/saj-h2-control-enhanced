@@ -14,8 +14,9 @@ from datetime import datetime, timedelta
 DURATIONS = (5, 10, 60)
 DIRECTIONS = ("charge", "discharge")
 MAX_RAW_PERCENT = 100
-# Individual Saturday/Sunday bits are not paired with on-device evidence.
-VERIFIED_SINGLE_DAY_BITS = (1, 2, 4, 8, 16)
+# Saturday bit 32 executed in the owner's 26 Dec 2026 charge/discharge tests.
+# Sunday remains uncommissioned on its own calendar day.
+VERIFIED_SINGLE_DAY_BITS = (1, 2, 4, 8, 16, 32)
 
 
 def _minutes(text):
@@ -56,7 +57,7 @@ def preview_dispatch(config, *, direction, duration_minutes, now, soc=None):
     weekday = begin.weekday()
     bit = (1 << weekday) if weekday < 7 else 0
     if bit not in VERIFIED_SINGLE_DAY_BITS:
-        reasons.append("Individual Saturday/Sunday TOU day bits are not yet hardware-verified")
+        reasons.append("Sunday TOU execution has not yet been field-verified")
 
     if config.mode not in (0, 1):
         reasons.append("Unsupported current inverter mode")
@@ -96,6 +97,7 @@ def preview_dispatch(config, *, direction, duration_minutes, now, soc=None):
         reasons.append("Battery is at or below the 10% reserve")
 
     warnings += [
+        "TOU power is a grid import/export target, not fixed battery watts.",
         "Raw TOU 100% is a requested limit, not guaranteed inverter output.",
         "Full-power charging at raw 100% is not yet field-verified on this firmware.",
         "A programmed TOU slot is WEEKLY RECURRING and must be safely cleared.",
@@ -113,6 +115,12 @@ def preview_dispatch(config, *, direction, duration_minutes, now, soc=None):
         "direction": direction,
         "duration_minutes": duration_minutes,
         "requested_power_percent_raw": MAX_RAW_PERCENT,
+        "power_basis": "grid_import_export_target",
+        "free_slots": sum(not s.enabled for s in selected),
+        "live_blockers": [
+            "Hardware one-shot expiry and offline cleanup are not commissioned",
+            "Full-power charging is not field-verified on this firmware",
+        ],
         "planned_start_local": begin.isoformat(),
         "planned_end_local": finish.isoformat(),
         "proposed_slot": free,

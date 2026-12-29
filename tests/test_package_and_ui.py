@@ -93,10 +93,9 @@ class PackageAndUI(unittest.TestCase):
     def test_clean_visual_statuses_and_compact_schedule_actions(self):
         card = JS.read_text()
         self.assertIn('"controlSummary"', card)
-        self.assertIn('"summaryLabel","Operating"', card)
-        self.assertIn('"summaryLabel","Outside TOU"', card)
-        self.assertIn('e.operating_mode?.state||"Unavailable"', card)
-        self.assertIn('e.outside_schedule?.state||"Unavailable"', card)
+        self.assertIn('["Operating","operating_mode"]', card)
+        self.assertIn('["Outside TOU","outside_schedule"]', card)
+        self.assertIn('isValid(group.entities[key])?group.entities[key].state:"Unavailable"', card)
         self.assertNotIn('"Live mode · Outside TOU"', card)
         self.assertNotIn('el("span","deviceState","Device: "', card)
         self.assertIn('"addSchedule","+ Add "+direction', card)

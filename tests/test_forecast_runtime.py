@@ -25,6 +25,8 @@ class FakeCoordinator:
         self.last_update_success=True
     def async_set_updated_data(self,value):
         self.data=value
+    def async_update_listeners(self):
+        self.listener_updates=getattr(self,'listener_updates',0)+1
 
 
 class FakeStore:
@@ -45,6 +47,7 @@ def forecast_scope():
         "__name__":"forecast_fake",
         "DataUpdateCoordinator":FakeCoordinator,
         "Store":FakeStore,
+        "asyncio":asyncio,"UpdateFailed":RuntimeError,"async_get_clientsession":lambda _:None,
         "_LOGGER":logging.getLogger("forecast_fake"),
         "datetime":datetime,"timedelta":timedelta,"timezone":timezone,
         "ZoneInfo":ZoneInfo,
@@ -143,6 +146,91 @@ class RuntimeTests(unittest.TestCase):
             self.assertNotIn("write_register",SRC)
             self.assertNotIn("AsyncModbusTcpClient",SRC)
         asyncio.run(run())
+
+    def test_weather_failure_keeps_learning_and_publishes_it_without_fake_forecast(self):
+        async def run():
+            settings=self.scope['settings_for'](self.entry)
+            groups,eff,limit=self.scope['validate_settings'](settings['groups'],settings['efficiency'],settings['ac_limit_kw'])
+            self.forecast._learning_settings_key=str((str(groups),eff,limit))
+            self.forecast.learned_hours=51
+            self.forecast.factors={'7':.9};self.forecast.seasonal_factors={'summer:7':.81}
+            self.forecast.history_calibration={'approved':True,'status':'Validated calibration applied'}
+            self.forecast.issued_predictions=[{'target_date':'2026-12-28'}]
+            self.forecast.issued_scores={'days_scored':35,'mae_kwh':8.97}
+            async def offline(*args):raise OSError('Could not contact DNS servers')
+            self.forecast._group_weather=offline
+            with self.assertRaisesRegex(RuntimeError,'DNS'):
+                await self.forecast._async_update_data()
+            self.forecast.last_update_success=False
+            self.forecast._publish_learning()
+            learning=self.forecast.learning_snapshot()
+            self.assertEqual(learning['clear_sky_hours'],51)
+            self.assertTrue(learning['historical']['approved'])
+            self.assertEqual(learning['issued_forecast_accuracy']['days_scored'],35)
+            self.assertEqual(self.forecast.issued_predictions,[{'target_date':'2026-12-28'}])
+            self.assertEqual(self.forecast.data,{})
+            self.assertFalse(self.forecast.last_update_success)
+            self.assertEqual(self.forecast.listener_updates,1)
+            self.assertIn('DNS',self.forecast.weather_error)
+        asyncio.run(run())
+
+    def test_failed_or_incomplete_rescan_does_not_erase_validated_model(self):
+        async def run():
+            self.forecast.history_calibration={'approved':True,'status':'Validated calibration applied','improvement_percent':22.3}
+            self.forecast.seasonal_factors={'summer:7':.81}
+            self.forecast.learned_hours=51;self.forecast.issued_scores={'days_scored':35}
+            self.forecast.history_last_run='2026-12-19T00:00:00+00:00'
+            pv,soc,weather=self._good_rows()
+            async def stats(_):return pv,soc,'sensor.test'
+            async def no_weather(*_):raise OSError('Archive DNS unavailable')
+            self.forecast._recorder_stats=stats;self.forecast._archive_weather=no_weather
+            result=await self.forecast.async_backfill_history(180,force=True)
+            self.assertEqual(result['status'],'History scan unavailable')
+            self.assertEqual(self.forecast.seasonal_factors,{'summer:7':.81})
+            self.assertEqual(self.forecast.issued_scores,{'days_scored':35})
+            self.assertEqual(self.forecast.history_calibration['improvement_percent'],22.3)
+            async def empty_stats(_):return [],[],'Recorder not ready'
+            self.forecast._recorder_stats=empty_stats
+            result=await self.forecast.async_backfill_history(180,force=True)
+            self.assertTrue(result['retained_previous'])
+            self.assertEqual(self.forecast.seasonal_factors,{'summer:7':.81})
+            self.assertEqual(self.forecast.learned_hours,51)
+            self.assertEqual(self.forecast.history_last_run,'2026-12-19T00:00:00+00:00')
+        asyncio.run(run())
+
+    def test_sensor_keeps_discovery_and_saved_learning_visible_when_weather_fails(self):
+        # HA's Entity.__async_calculate_state publishes extra attributes ONLY
+        # when entity.available is true. Test that boundary, not just the
+        # coordinator snapshot (which missed the actual v0.5.46 regression).
+        tree=ast.parse((ROOT/'sensor.py').read_text())
+        node=next(n for n in tree.body if isinstance(n,ast.ClassDef)
+                  and n.name=='SajEditableForecastSensor')
+        class CoordinatorEntity:
+            def __init__(self,coordinator):self.coordinator=coordinator
+            @property
+            def available(self):return self.coordinator.last_update_success
+        scope={'CoordinatorEntity':CoordinatorEntity,'SensorEntity':type('SensorEntity',(),{}),
+               'DOMAIN':'saj_h2_control_enhanced'}
+        # Resolve the local settings import without importing Home Assistant.
+        for child in ast.walk(node):
+            if isinstance(child,ast.FunctionDef):
+                child.body=[n for n in child.body if not isinstance(n,ast.ImportFrom)]
+        scope['settings_for']=self.scope['settings_for']
+        exec(compile(ast.fix_missing_locations(ast.Module([node],[])),'sensor.py','exec'),scope)
+        self.forecast.last_update_success=False
+        self.forecast.weather_error='DNS unavailable'
+        self.forecast.learned_hours=51
+        self.forecast.history_calibration={'approved':True,'status':'Validated calibration applied'}
+        sensor=scope['SajEditableForecastSensor'](self.forecast)
+        published=sensor.extra_state_attributes if sensor.available else {}
+        self.assertTrue(sensor.available)
+        self.assertIsNone(sensor.native_value)
+        self.assertEqual(published['saj_tou_role'],'editable_forecast')
+        self.assertEqual(published['learning']['clear_sky_hours'],51)
+        self.assertTrue(published['learning']['historical']['approved'])
+        self.assertFalse(published['weather_available'])
+        self.assertFalse(published['forecast_data_available'])
+        self.assertTrue(published['settings']['configured'])
 
 
 if __name__=="__main__":

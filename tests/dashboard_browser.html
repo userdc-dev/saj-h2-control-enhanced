@@ -19,6 +19,7 @@ for(const role of ['operating_mode','outside_schedule','charge_count','discharge
 Object.assign(states['sensor.test_operating_mode'],{state:'Time-of-use'});
 Object.assign(states['sensor.test_operating_mode'].attributes,{raw_mode_code:1});
 states['sensor.test_outside_schedule'].attributes.raw_fallback_code=1;
+states['sensor.test_outside_schedule'].attributes.raw_tou_battery_export_code=0;
 for(const role of ['charge_count','discharge_count'])states['sensor.test_'+role].attributes.slot_enable_mask=0;
 for(const role of ['charge_schedules','discharge_schedules'])states['sensor.test_'+role].attributes.schedules=[];
 state('editable_forecast','24',{
@@ -28,11 +29,26 @@ state('editable_forecast','24',{
   settings:{configured:true,groups:[{count:10,watts:400,azimuth:0,tilt:25}],efficiency:87,ac_limit_kw:10},
   learning:{clear_sky_hours:45,status:'Calibrating'}
 });
+states['sensor.test_sync_status'].attributes.vpp_action={status:'idle'};
+state('cost_estimate','0',{live_battery:{available:true,read_at:new Date().toISOString(),power_w:1200,soc_percent:80}});
 let conflict=false,confirmations=0;
 window.confirm=()=>{confirmations++;return false;};
 card._hass={states,config:{time_zone:'Australia/Adelaide',currency:'AUD'},callWS:async request=>{
   calls.push(request);
   if(request.type==='call_service'){
+    if(request.service==='start_vpp_action'||request.service==='stop_vpp_action'){
+      const active=request.service==='start_vpp_action';
+      const action=active?{status:'scheduled',direction:'discharge',slot:1,
+        start_local:new Date(now+300000).toISOString(),end_local:new Date(now+600000).toISOString(),message:'Scheduled'}:
+        {status:'stopped',message:'Your settings are restored'};
+      states['sensor.test_sync_status'].attributes.vpp_action=action;
+      states['sensor.test_discharge_count'].state=active?'1':'0';
+      states['sensor.test_discharge_count'].attributes.slot_enable_mask=active?1:0;
+      states['sensor.test_discharge_schedules'].attributes.schedules=active?[{slot:1,start:'14:05',end:'14:10',
+        weekday_mask_raw:32,power_percent_raw:100,power_watts_saj_display:9900}]:[];
+      card.hass=card._hass;
+      return {response:action};
+    }
     verify(request.service==='plan_schedules','unexpected write service: '+request.service);
     if(conflict)throw Error('Overlapping schedules on the same weekday are blocked');
     return {response:{status:'SCHEDULE_PLAN_ONLY',write_sent:false,register_writes_required:6}};
@@ -60,9 +76,48 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,120));
   const box=plot.getBoundingClientRect(),vb=plot.viewBox.baseVal;
   verify(vb.height>=240&&box.height>=240,'resize observer collapsed the plot');
   nav('Control');
+  card.hass=card._hass;
+  verify(root.querySelectorAll('.readbackLeft .summaryState').length===2,'current inverter states must sit beside connection status');
+  verify(root.querySelector('.controlHub .vppQuickActions')&&root.querySelector('.controlHub .controlPanel'),'quick and mode controls must share one panel');
+  verify(root.querySelector('.vppLivePower').textContent.includes('1.20 kW discharging'),'live battery status missing');
+  const focused=root.querySelector('[aria-label="Run for number"]');focused.focus();
+  states['sensor.test_cost_estimate'].attributes.live_battery.power_w=-2400;
+  states['sensor.test_cost_estimate'].last_updated=new Date().toISOString();
+  card.hass=card._hass;
+  verify(root.activeElement===focused,'battery reading update stole input focus');
+  verify(root.querySelector('.vppLivePower').textContent.includes('2.40 kW charging'),'battery readout did not update');
+  verify(root.querySelector('[aria-label="Start in number"]').value==='0','Start in must default to zero');
+  verify(root.querySelector('[aria-label="Start in unit"]').value==='now','Start in must default to Now');
+  verify(!/preflight|dry.run|Check status/i.test(root.querySelector('.vppQuickActions').textContent),
+    'VPP page must show plain live actions rather than rehearsal controls');
+  const setTiming=(title,value,unit)=>{
+    const number=root.querySelector('[aria-label="'+title+' number"]');
+    number.value=String(value);number.dispatchEvent(new Event('change'));
+    const select=root.querySelector('[aria-label="'+title+' unit"]');
+    select.value=unit;select.dispatchEvent(new Event('change'));
+  };
+  setTiming('Start in',2,'hours');setTiming('Run for',1,'hours');
+  verify(card._vppStartDelay===120&&card._vppDuration===60,'number/unit conversion lost hours');
+  verify([...root.querySelectorAll('[aria-label="Run for unit"] option')].every(o=>['minutes','hours'].includes(o.value)),'unsupported run unit shown');
+  setTiming('Start in',99999,'now');
+  verify(card._vppStartDelay===0&&root.querySelector('[aria-label="Start in number"]').disabled,'Now must disable and ignore the number');
+  setTiming('Run for',1.5,'hours');verify(root.querySelector('.vppActionButton').disabled,'fractional integer accepted');
+  setTiming('Start in',5,'minutes');setTiming('Run for',5,'minutes');
+  window.confirm=()=>true;
+  const liveGroup={id:entry,entities:Object.fromEntries(Object.values(states).map(s=>[s.attributes.saj_tou_role,s]))};
+  await card._runVppAction(liveGroup,'discharge');
+  verify(root.querySelector('.slotSummary').textContent.includes('Quick action'),'published temporary row did not appear automatically');
+  verify(root.querySelectorAll('.liveModeButtons button:disabled').length===2,'manual mode must wait for Stop');
+  verify(!root.querySelector('.vppStopButton').disabled,'Stop unavailable for active action');
+  await card._runVppAction(liveGroup,'stop');
+  verify(root.querySelectorAll('.slotSummary').length===0,'restored readback retained a temporary row');
+  calls.length=0;confirmations=0;
+  window.confirm=()=>{confirmations++;return false;};
   button('+ Add charge').click();button('+ Add charge').click();
   button('+ Add discharge').click();
   const draft=card._drafts.get(entry);
+  draft.charge[1].start='09:00';draft.charge[1].end='09:30';
+  draft.discharge[0].start='18:00';draft.discharge[0].end='18:30';
   verify(draft.charge.length===2&&draft.discharge.length===1,'multiple direction slots');
   verify(new Set(draft.charge.map(r=>r.slotNumber)).size===2,'duplicate allocated slots');
   const percent=root.querySelector('.powerPercentInput');
@@ -89,6 +144,102 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,120));
   button('↶ Reload from inverter').click();
   verify(!card._drafts.get(entry).changed,'reload did not discard local draft');
   verify(!root.textContent.includes('Validation blocked'),'reload retained a stale validation error');
+  // Reopen a full 7+7 readback with mixed multi-day masks. The actual DOM must
+  // retain every selected day, and one edit must preserve the other 13 rows.
+  const masks=[33,42,52,96,53,106,127],days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  for(const direction of ['charge','discharge']){
+    states['sensor.test_'+direction+'_count'].state='7';
+    states['sensor.test_'+direction+'_count'].attributes.slot_enable_mask=127;
+    states['sensor.test_'+direction+'_schedules'].attributes.schedules=masks.map((mask,i)=>({
+      slot:i+1,start:direction==='charge'?'08:00':'18:00',
+      end:direction==='charge'?'08:30':'18:30',weekday_mask_raw:mask,
+      weekday_verified:'Unverified',power_percent_raw:50,power_watts_saj_display:4950
+    }));
+  }
+  card._drafts.delete(entry);card._slotOpen.clear();card.render();
+  const full=card._drafts.get(entry),group={id:entry,entities:Object.fromEntries(
+    Object.values(states).map(s=>[s.attributes.saj_tou_role,s]))};
+  verify(root.querySelector('.touExportControl').textContent.includes('Blocked'),'TOU export blocker not visible');
+  verify(!root.querySelector('.touExportButton').disabled,'fresh permission control unavailable');
+  const oldConfirm=window.confirm,callsBeforeExport=calls.length;
+  let exportPrompts=0;window.confirm=()=>{exportPrompts++;return false;};
+  root.querySelector('.touExportButton').click();
+  verify(exportPrompts===1&&calls.length===callsBeforeExport,'cancelled export toggle sent a service');
+  window.confirm=oldConfirm;
+  verify(root.querySelectorAll('.slot').length===14,'maximum 7+7 rows not rendered');
+  verify(root.querySelectorAll('details.scheduleSlot:not([open])').length===14,'full schedule list should start compact');
+  verify(root.querySelectorAll('.slotSummary').length===14,'all 14 schedule summaries must be visible');
+  const staleMode=states['sensor.test_operating_mode'].attributes;
+  staleMode.last_verified_read=new Date(Date.now()-3600000).toISOString();
+  card.render();
+  verify([...root.querySelectorAll('.liveModeButtons button')].every(b=>!b.disabled),
+    'stale readings must not require a manual refresh before a mode click');
+  staleMode.last_verified_read=new Date().toISOString();
+  const expanded=root.querySelector('details.scheduleSlot');
+  expanded.open=true;expanded.dispatchEvent(new Event('toggle'));
+  card.render();
+  verify(root.querySelector('details.scheduleSlot').open,'schedule expansion lost on live render');
+  verify(root.querySelectorAll('.slotActions .removeSchedule').length===14,'every schedule needs a bottom Remove action');
+  verify(!root.querySelector('.scheduleSlot>header'),'schedule title should not be repeated in the editor');
+  verify(root.querySelector('.powerHead .powerExact')&&root.querySelector('.powerHead .powerValues'),
+    'exact percentage and watts must share the compact power header');
+  verify(!root.querySelector('.saved'),'unchanged schedules must not repeat saved values');
+  verify(document.documentElement.scrollWidth<=innerWidth+2,'compact control page overflows viewport');
+  verify(root.textContent.includes('Grid export target (TOU)')&&root.textContent.includes('Grid import target (TOU)'),
+    'TOU target labels must distinguish grid power from battery power');
+  verify(root.textContent.includes('not fixed battery watts'),'missing grid versus battery explanation');
+  verify([...root.querySelectorAll('.addSchedule')].every(b=>b.disabled),'eighth slot allowed');
+  for(const [side,direction] of ['charge','discharge'].entries()){
+    const rows=[...root.querySelectorAll('.scheduleGrid .pane')][side].querySelectorAll('.slot');
+    rows.forEach((row,i)=>{
+      const checked=[...row.querySelectorAll('.days input')].flatMap((cb,j)=>cb.checked?[days[j]]:[]);
+      verify(JSON.stringify(checked)===JSON.stringify(days.filter((_,j)=>masks[i]&(1<<j))),
+        direction+' slot '+(i+1)+' lost multi-day selections');
+    });
+  }
+  const firstChargeDays=root.querySelector('.slot .days').querySelectorAll('input');
+  firstChargeDays[6].checked=true;firstChargeDays[6].dispatchEvent(new Event('change'));
+  verify(root.querySelector('.touExportButton').disabled,'unsaved multi-day draft allowed export permission change');
+  verify(root.querySelector('.saved')?.textContent.includes('On inverter:'),'edited schedule must retain its saved baseline for comparison');
+  const payload=card._fullDraftPayload(group);
+  verify(payload.proposed_charge.length===7&&payload.proposed_discharge.length===7,'full payload truncated');
+  verify(payload.proposed_charge[0].days.join(',')==='Mon,Sat,Sun','edited day missing from full payload');
+  verify(payload.expected_charge[0].day_mask===33,'day edit changed expected baseline');
+  verify(payload.proposed_discharge.every((r,i)=>r.days.join(',')===days.filter((_,j)=>masks[i]&(1<<j)).join(',')),
+    'charge edit altered discharge days');
+  nav('Energy');nav('Control');
+  verify(card._drafts.get(entry)===full&&full.charge.length===7&&full.discharge.length===7,
+    'navigation lost full 7+7 draft');
+  // A new card instance models a real reload: recover only this user's tab
+  // drafts, retain the original baseline, and do not invoke a service.
+  card._hass.user={id:'browser-recovery-'+innerWidth};
+  const pendingTime=root.querySelector('.time24');pendingTime.value='08:05';pendingTime.dispatchEvent(new Event('input'));
+  const pendingPower=root.querySelector('.powerPercentInput');pendingPower.value='77';pendingPower.dispatchEvent(new Event('input'));
+  const beforeRecoveryCalls=calls.length;
+  const recoveredCard=document.createElement('saj-tou-dynamic-card');
+  recoveredCard._hass=card._hass;recoveredCard._page='control';document.body.append(recoveredCard);recoveredCard.render();
+  const recoveredDraft=recoveredCard._drafts.get(entry);
+  verify(recoveredDraft.recovered&&recoveredDraft.changed&&recoveredDraft.charge.length===7&&
+    recoveredDraft.discharge.length===7,'reload recovery lost full drafts');
+  verify(recoveredDraft.charge[0].days.join(',')==='Mon,Sat,Sun','recovery lost edited weekdays');
+  verify(recoveredDraft.charge[0].start==='08:05'&&recoveredDraft.charge[0].percent===77,
+    'valid time/power input must survive reload before blur');
+  verify(calls.length===beforeRecoveryCalls,'draft recovery invoked an inverter service');
+  verify(recoveredCard.shadowRoot.querySelector('.slotWarnings'),'inline overlap warnings are missing');
+  verify(recoveredCard.shadowRoot.querySelector('.primaryAction').disabled,'invalid restored draft allowed Save');
+  states['sensor.test_sync_status'].attributes.vpp_action={status:'waiting',direction:'discharge',
+    start_local:new Date(Date.now()+120000).toISOString(),end_local:new Date(Date.now()+420000).toISOString()};
+  recoveredCard.render();
+  const recoveredRoot=recoveredCard.shadowRoot;
+  recoveredRoot.querySelector('details.scheduleSlot').open=true;
+  const editing=recoveredRoot.querySelector('.powerPercentInput');editing.focus();
+  const editingTree=recoveredRoot.querySelector('.controlHub');
+  recoveredCard._updateControlClock();
+  verify(recoveredRoot.activeElement===editing&&recoveredRoot.querySelector('.controlHub')===editingTree,
+    'countdown update redrew focused controls');
+  verify(recoveredRoot.querySelector('.vppCountdown').textContent.startsWith('Starts in '),'live countdown missing');
+  recoveredCard._clearStoredDraft(entry);recoveredCard.remove();
+  verify(recoveredCard._controlTicker===null,'detached card retained its countdown interval');
   document.body.textContent='DASHBOARD_BROWSER_OK '+innerWidth+'px; all tabs, chart height, slots, power, weekdays, drafts, conflict and cancellation';
   parent.postMessage({width:innerWidth,result:document.body.textContent},'*');
 })().catch(error=>{

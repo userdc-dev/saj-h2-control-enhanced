@@ -1,0 +1,8 @@
+{
+  "repository": "stanus74/home-assistant-saj-h2-modbus",
+  "commit": "407f249708567e16d8af7671991f1ee714ce0b0e",
+  "sha256": {
+    "charge_control.py": "c2d4caf64ba7a7ace72f02b4c477a46d0b6c74b45807f99ca18c0cafc7756182",
+    "utils.py": "c408a474e66b591151bc65a3f2095a7e534c727bc64f43d4f27b6e85257251aa"
+  }
+}

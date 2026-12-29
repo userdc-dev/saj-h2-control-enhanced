@@ -42,6 +42,22 @@ After Home Assistant restarts:
 4. Open the auto-created **SAJ TOU Control** sidebar dashboard (page title **SAJ H2 Control**).
 5. Check **Last verified**, read-only Live energy readings and current operating mode. Draft a schedule without saving to test UI controls. **Do not perform a live write simply to test installation.**
 
+### Add the standalone live-flow card
+
+The integration registers **SAJ Live Power Flow** as a searchable Lovelace custom card. In any dashboard, choose **Edit dashboard → Add card**, search for **SAJ Live Power Flow**, and add it. Leave the configuration empty: the card discovers entities published by the SAJ energy bridge, including live power, battery SOC, stored energy and recorded today totals. It is read-only and does not make Modbus calls or change inverter settings.
+
+For multiple SAJ systems, an optional explicit mapping can be used in the card editor's YAML mode:
+
+```yaml
+type: custom:saj-live-power-flow-card
+entities:
+  solar: sensor.example_solar_production_power
+  home: sensor.example_home_consumption_power
+  battery: sensor.example_battery_power
+  soc: sensor.example_battery_state_of_charge
+  grid: sensor.example_grid_signed_power
+```
+
 **Important:** This is one GitHub repo / one script, but currently **two HA configuration entries**. They retain separate domains to avoid breaking previous data and automations. Normal installs do not change the read-only monitor; the optional legacy dashboard retirement is documented below.
 
 ## 3. HACS / Marketplace option

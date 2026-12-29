@@ -4,11 +4,38 @@
 
 > **New developer / AI assistant:** [READ THE COMPLETE DEVELOPER_HANDOFF.md FIRST](DEVELOPER_HANDOFF.md). The handover includes exact inverter registers, code architecture, real-vs-simulated testing evidence, safety gates, recovery steps, and outstanding requirements. The historical chronology is preserved in [the archive](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md).
 >
-> **Version in this README:** v0.5.31. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
+> **Version in this README:** v0.5.49. The [v0.5.25 developer handover addendum](docs/VPP_SOC_READBACK_V0525.md) documents the battery SOC preflight correction and safety tests. Inspect [manifest.json](custom_components/saj_h2_control_enhanced/manifest.json) and [GitHub Actions](https://github.com/userdc-dev/saj-h2-control-enhanced/actions) to confirm the current release.
+
+- **v0.5.47 — Saved forecast learning stays visible:** weather outages no longer
+  hide the saved calibration, hours or solar settings. Live verification shows
+  **51 h / Validated / 42 saved predictions scored**. Existing learning records
+  remain intact. [Fix and verification](docs/FORECAST_VISIBILITY_FIX_2026-12-27.md).
+- **v0.5.49 — Standalone searchable live-flow card:** add **SAJ Live Power
+  Flow** from any dashboard's card picker. The read-only card discovers the
+  integration's energy entities automatically and preserves today's recorded
+  totals without requiring YAML or fixed entity IDs.
+- **v0.5.45 — Export-control inspection:** a read-only action and readiness
+  entity expose candidate raw settings. Subsequent bounded zero/3 kW physical
+  trials saved the requested settings but did not reduce export in the
+  completed tests. Active solar/site limiting remains uncommissioned.
+  [Actual test results](docs/SOLAR_EXPORT_LIVE_TEST_2026-12-27.md).
 
 **Versioning rule:** Keep iterative improvements in the pre-1.0 patch series (`0.5.6`, `0.5.7`, etc.) until the complete feature set is stable and hardware-verified. Reserve **v1.0.0** for the final release; do not prematurely claim stability with a major version bump.
 
 ## What this integration does
+
+- **v0.5.44 — Automation foundation (installed):** Nine stable Home Assistant state entities and `get_automation_interface` discovery expose action state/timing/restoration, all 14 TOU settings and actual renamed entity IDs. Existing command services support unattended calls after automation setup. No price optimizer, provider connection or EV/aircon control is enabled. See [interface v1](docs/AUTOMATION_INTERFACE.md) and the [owner's smart energy roadmap](docs/SMART_ENERGY_ROADMAP.md).
+- **v0.5.43 — Control reliability:** Unsaved schedule drafts recover after reloading the same browser tab; Save is still required. Inline warnings flag overlaps, missing weekdays and overnight slot requirements. Conflicting outside-app changes block saving an old draft. Active actions show a countdown, and an expandable Last action panel reports the recorded result and restoration status. See [verification](docs/VPP_LIVE_ACTIONS.md).
+- **v0.5.42 — Cleaner history defaults:** Historic Data initially shows Solar production, House usage and Battery SOC. Battery power and Grid power start unticked; both remain available through their existing legends.
+- **v0.5.41 — Compact schedule editors (installed):** One heading per cycle, start/end side by side, exact percentage and watts grouped above the slider, evenly spaced weekday buttons, and Remove at the bottom. Saved baseline values appear only when that row is edited. Drafts still require the existing confirmed Save; no inverter action is triggered by opening an editor.
+- **v0.5.40 — Compact Control page and fixes (installed):** Current Operating and Outside TOU states sit beside the connection status. Quick actions and mode controls share one compact panel; expandable schedules remain below. A fresh live battery reading shows actual charging/discharging power and SOC. Failed monitor polls no longer count retained old readings as new usage. Stop preserves outside-app edits and reports when exact restoration was not possible. See [verification and limits](docs/VPP_LIVE_ACTIONS.md).
+- **v0.5.39 — Simple timing (installed and verified):** Start in defaults to **0 · Now**, with Now / Minutes / Hours; Now disables and ignores the number. Run for defaults to 5 minutes with Minutes / Hours. Actions are bounded to 24 hours. Full slots are borrowed temporarily and restored; overnight runs use two windows with a disclosed one-minute midnight pause. Longer delays leave usual settings alone until near the start. Full-slot/overnight operation is offline-tested; its physical overnight test is still pending.
+
+- **v0.5.35 — Live temporary battery actions:** The Control page provides Max charge, Max discharge, Start in, Run for, and Stop & restore. Actions create real TOU rows, retain a durable full baseline and restore it on completion or Stop. Restart recovery cancels an interrupted action. HA must be online to remove weekly recurrence; the inverter ends the timed power window itself. Existing power and battery protections remain. See [temporary actions](docs/VPP_LIVE_ACTIONS.md).
+- **v0.5.34 — Automatic mode checks and cleaner controls:** Mode buttons read the inverter automatically before confirmation. Compact expandable schedules show all 7+7 slots. VPP previews support the field-verified Saturday mapping and can recover an obsolete rehearsal baseline without inverter writes. This was the historical pre-live-action release; v0.5.35 added timed actions with HA-managed cleanup.
+- **v0.5.33 — Honest TOU power labels:** Grid import/export targets are distinct from fixed battery watts. Solar, home load, battery SOC and inverter limits determine actual battery power. Battery-only dispatch is not commissioned on this firmware.
+
+- **v0.5.32 — Battery export during TOU:** displays the actual permission and provides a confirmed Allow/Block control. Saving schedules does not change it automatically. Allow at least five minutes for live response; see [control and verification details](docs/TOU_BATTERY_EXPORT.md).
 
 - **v0.5.30 — Opt-in retirement of legacy SAJ Energy:** the stopped-HA installer migration removes only the exact old standalone dashboard route and prevents its known creation function from recreating it. Existing Safe Monitor entities, custom cards, Recorder, forecast learning and TOU dashboard remain. See [migration instructions](docs/INSTALLATION.md#retiring-the-legacy-saj-energy-dashboard).
 
@@ -42,6 +69,7 @@
 - Provides a dedicated **Solar forecast** page within the existing dashboard, editable panel groups (count, watts, azimuth and tilt), system efficiency and reference AC inverter limit. Original 9/15/6 group values are defaults, with a first-use reminder to customize. Settings affect the forecast engine, not Modbus writes.
 - Shows **Actual vs projected** solar generation and seven-day/hourly forecasts; adds four selectable **Home Assistant recorded-power** series below Live energy (Solar, House, Battery and Grid), with one clear kW scale, signed charge/discharge/import/export and hover/tap/keyboard inspection of nearby actual recorder values at 5/10/30-minute time steps.
 - Includes a polished **Live energy flow** inside the TOU dashboard, based on the read-only SAJ Safe Monitor included in this repository: Solar, House, Battery, Grid and Forecast table; relative power bars; battery SOC and estimated stored energy. This visualization is read-only and must not modify the monitoring integration.
+- Adds a standalone **SAJ Live Power Flow** Lovelace card. After installation and restart, edit any dashboard, choose **Add card**, search for **SAJ Live Power Flow**, and add it with no YAML or entity-ID configuration. It discovers the integration's energy entities by metadata and shows the same read-only Solar PV, Grid, Home and Battery diagram.
 - Provides a **Refresh / reload data** action next to Last verified; it requests fresh read-only TOU settings, Safe Monitor live data and forecast data without any Modbus writes. The **Inverter controls** header shows both actual live settings (Operating + Outside TOU). Charging and discharging cards use compact headers with Add actions, and warnings appear only where needed. Auto-creates a **separate SAJ TOU Control** sidebar dashboard with the native page title **SAJ H2 Control**. Existing integration-generated dashboards receive a safe title-only migration; customized dashboard layouts are never overwritten. With multiple inverters, the device switcher appears immediately below the native Home Assistant header.
 
 The integration is **not** a completed universal inverter controller: forced timed charging/discharging, OCPP, HVAC, and automatic tariff optimisation remain future work. Inferred Saturday/Sunday individual bits and some schedule-write combinations still need additional field verification.
@@ -64,6 +92,7 @@ The integration is **not** a completed universal inverter controller: forced tim
 | `supervised_write.py` | Single-mode writes (0 ↔ 1) |
 | `supervised_fallback.py` | Outside-TOU Self-consumption / Standby write with confirmation |
 | `frontend/saj-tou-dynamic-card.js` | Time-of-use control UI plus read-only live energy graphics and table |
+| `frontend/saj-live-power-flow-card.js` | Standalone searchable read-only live power-flow card |
 | `frontend_setup.py` | Versioned frontend resource and independent dashboard |
 | `sensor.py` | Device readback sensors; never speculative setting states |
 | `bundled_components/saj_h2_safe/` | Bundled, independent read-only energy/forecast component installed from this repository |

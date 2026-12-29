@@ -2,7 +2,8 @@
 
 The coordinator only reads device settings. Mode, fallback and schedule writes
 are separately registered Home Assistant actions, requiring user interaction,
-preflight checks, and post-write verification. No automatic inverter writes.
+fresh checks, and post-write verification. Explicit temporary actions also
+perform their authorized delayed start and exact baseline restoration.
 """
 from datetime import datetime, timedelta, timezone
 import inspect
@@ -30,6 +31,20 @@ async def async_setup(hass: HomeAssistant, config):
     """Register dynamic frontend resource, once per HA process."""
     from .frontend_setup import async_register_frontend
     await async_register_frontend(hass)
+    pilot_lock = asyncio.Lock()
+
+    def whole_minutes(value):
+        from .vpp_dispatch import parse_minutes, DispatchError
+        try:
+            return parse_minutes(value)
+        except (DispatchError,ValueError) as exc:
+            raise vol.Invalid("Use a whole number of minutes") from exc
+
+    def ensure_no_live_action():
+        for candidate in hass.config_entries.async_entries(DOMAIN):
+            dispatch = getattr(getattr(candidate, "runtime_data", None), "vpp_dispatch", None)
+            if dispatch is not None and dispatch.owns_settings:
+                raise vol.Invalid("Use Stop in VPP quick actions before changing other inverter settings")
 
     async def preview_mode_change(call):
         """Force a fresh readback and return a dry-run, never an inverter write."""
@@ -46,7 +61,10 @@ async def async_setup(hass: HomeAssistant, config):
                 "Specify entry_id if multiple SAJ control entries are configured "
                 "(or finish integration setup if none)")
         coordinator = entries[0].runtime_data
-        await coordinator.async_request_refresh()
+        # A button-triggered check must await a real scan, not a debounced
+        # refresh request that may leave cached data in place.
+        async with pilot_lock:
+            await coordinator.async_refresh()
         if not coordinator.last_update_success or not coordinator.data:
             raise vol.Invalid("Live Modbus readback failed; preview refused")
         config = coordinator.data["config"]
@@ -68,6 +86,7 @@ async def async_setup(hass: HomeAssistant, config):
             "change_needed": config.mode != {
                 "self_consumption": 0, "time_of_use": 1}[target],
             "fallback_raw": config.fallback,
+            "tou_export_permission_raw": coordinator.data.get("tou_export_permission"),
             "charge_enable_mask": config.charge_mask,
             "discharge_enable_mask": config.discharge_mask,
             "device_read_at": coordinator.data["timestamp"].isoformat(),
@@ -228,7 +247,50 @@ async def async_setup(hass: HomeAssistant, config):
 
     # Manual, single-shot hardware pilot: NOT invoked from dashboards or polls.
     # This separate action requires a literal confirmation and exact old mode.
-    pilot_lock = asyncio.Lock()
+    # pilot_lock is shared with the fresh mode check registered above.
+
+    async def supervised_tou_battery_export(call):
+        """Explicit permission toggle only; never silently enabled by Save."""
+        if pilot_lock.locked():
+            raise vol.Invalid("Another supervised inverter command is running")
+        entries = [e for e in hass.config_entries.async_entries(DOMAIN)
+                   if getattr(e, "runtime_data", None) is not None and
+                   (not call.data.get("entry_id") or e.entry_id == call.data["entry_id"])]
+        if len(entries) != 1:
+            raise vol.Invalid("Select exactly one SAJ control device")
+        coordinator = entries[0].runtime_data
+        from .tou_export_control import run_export_control, TOUExportError
+        host, port = coordinator._connection_details()
+        async with pilot_lock:
+            ensure_no_live_action()
+            supervisor = getattr(coordinator, "vpp_supervisor", None)
+            if supervisor and supervisor.status().get("status") in ("rehearsal_scheduled", "rehearsal_running"):
+                raise vol.Invalid("Finish or cancel the VPP rehearsal before changing export permission")
+            try:
+                data = {key: call.data[key] for key in (
+                    "target", "expected_permission", "expected_mode", "expected_fallback",
+                    "expected_charge", "expected_discharge", "confirmation", "device_model", "control_firmware")}
+                result = await run_export_control(host=host, port=int(port), **data)
+                await coordinator.async_request_refresh()
+                return result
+            except TOUExportError as exc:
+                raise vol.Invalid(str(exc)) from exc
+
+    hass.services.async_register(
+        DOMAIN, "supervised_tou_battery_export", supervised_tou_battery_export,
+        schema=vol.Schema({
+            vol.Required("target"): vol.In((0, 1)),
+            vol.Required("expected_permission"): vol.In((0, 1)),
+            vol.Required("expected_mode"): vol.In((0, 1)),
+            vol.Required("expected_fallback"): vol.In((0, 1)),
+            vol.Required("expected_charge"): list,
+            vol.Required("expected_discharge"): list,
+            vol.Required("confirmation"): vol.In(("I ALLOW BATTERY EXPORT DURING TOU", "I BLOCK BATTERY EXPORT DURING TOU")),
+            vol.Required("device_model"): vol.In(("H2-10K-S3-A",)),
+            vol.Required("control_firmware"): vol.In(("v2.018",)),
+            vol.Optional("entry_id"): str,
+        }), supports_response=SupportsResponse.ONLY,
+    )
 
     async def supervised_outside_tou_fallback(call):
         """Single confirmed outside-TOU setting change; no other registers written."""
@@ -247,6 +309,7 @@ async def async_setup(hass: HomeAssistant, config):
         coordinator = entries[0].runtime_data
         host, port = coordinator._connection_details()
         async with pilot_lock:
+            ensure_no_live_action()
             try:
                 result = await run_fallback_control(
                     host=host, port=int(port),
@@ -299,6 +362,7 @@ async def async_setup(hass: HomeAssistant, config):
         )
         host, port = coordinator._connection_details()
         async with pilot_lock:
+            ensure_no_live_action()
             try:
                 result = await run_friday_charge_time_pilot(
                     host=host, port=int(port),
@@ -344,6 +408,7 @@ async def async_setup(hass: HomeAssistant, config):
         )
         host, port = coordinator._connection_details()
         async with pilot_lock:
+            ensure_no_live_action()
             try:
                 result = await run_supervised_tou_test(
                     host=host, port=port,
@@ -390,6 +455,7 @@ async def async_setup(hass: HomeAssistant, config):
         )
         host, port = coordinator._connection_details()
         async with pilot_lock:
+            ensure_no_live_action()
             try:
                 result = await run_supervised_tou_test(
                     host=host, port=port,
@@ -420,7 +486,8 @@ async def async_setup(hass: HomeAssistant, config):
     )
     # The VPP safety supervisor is a durable, read-only rehearsal engine.
     # The global lock serializes all direct TOU writes and double-read checks.
-    # NO service in this section may issue a Modbus write.
+    # Rehearsal services never write. Separate owner-authorized live-action
+    # services below use the same command lock and their own durable journal.
     hass.data.setdefault(DOMAIN,{})["pilot_lock"] = pilot_lock
 
     def _vpp_entry(data):
@@ -432,6 +499,47 @@ async def async_setup(hass: HomeAssistant, config):
         if len(entries)!=1:
             raise vol.Invalid("Select exactly one configured SAJ control inverter")
         return entries[0]
+
+    async def get_automation_interface(call):
+        """Discover cached state and actual registry IDs; no refresh or commands."""
+        from homeassistant.helpers import entity_registry as er
+        from .automation_interface import interface_contract
+        entry = _vpp_entry(call.data)
+        registry = er.async_get(hass)
+        return interface_contract(entry.runtime_data, registry.async_get_entity_id)
+
+    async def inspect_export_control(call):
+        """Explicit read-only diagnostic; never changes a solar/export setting."""
+        from .export_inspection import inspect_export_controls
+        entry = _vpp_entry(call.data)
+        coordinator = entry.runtime_data
+        async with pilot_lock:
+            try:
+                host, port = coordinator._connection_details()
+                report = await inspect_export_controls(host=host, port=port)
+                coordinator.export_control_inspection = report
+                return report
+            except Exception as exc:
+                coordinator.export_control_inspection = {
+                    "status": "unavailable", "checked_at": datetime.now(timezone.utc).isoformat(),
+                    "read_only": True, "write_sent": False, "error": str(exc),
+                    "live_export_control_enabled": False, "live_pv_curtailment_enabled": False,
+                }
+                raise vol.Invalid(str(exc)) from exc
+            finally:
+                coordinator.async_update_listeners()
+
+    hass.services.async_register(
+        DOMAIN, "inspect_export_control", inspect_export_control,
+        schema=vol.Schema({vol.Optional("entry_id"): str}),
+        supports_response=SupportsResponse.ONLY,
+    )
+
+    hass.services.async_register(
+        DOMAIN, "get_automation_interface", get_automation_interface,
+        schema=vol.Schema({vol.Optional("entry_id"): str}),
+        supports_response=SupportsResponse.ONLY,
+    )
 
     async def _fresh_vpp_preflight(data):
         """Caller MUST hold pilot_lock before invoking this Modbus double-read."""
@@ -597,6 +705,85 @@ async def async_setup(hass: HomeAssistant, config):
         acknowledge_vpp_safety_warning,
         schema=vol.Schema({vol.Optional("entry_id"):str}),
         supports_response=SupportsResponse.ONLY,
+    )
+
+    async def adopt_vpp_safety_baseline(call):
+        """Keep current verified schedules; update the read-only journal only."""
+        from .schedule_transaction import read_full, ScheduleTransactionError
+        from .vpp_safety_supervisor import SupervisorError
+        async with pilot_lock:
+            entry = _vpp_entry(call.data)
+            host, port = entry.runtime_data._connection_details()
+            client = AsyncModbusTcpClient(host, port=int(port), timeout=5, retries=0)
+            try:
+                if not await client.connect():
+                    raise vol.Invalid("Cannot connect for current-schedule verification")
+                snapshot = await read_full(client)
+                return await entry.runtime_data.vpp_supervisor.adopt_current_baseline(
+                    snapshot, confirmation=call.data["confirmation"],
+                    expected_baseline_hash=call.data["expected_baseline_hash"],
+                    expected_current_hash=call.data["expected_current_hash"],
+                )
+            except (ScheduleTransactionError, SupervisorError) as exc:
+                raise vol.Invalid("Keep-current baseline refused: " + str(exc)) from exc
+            finally:
+                client.close()
+
+    hass.services.async_register(
+        DOMAIN, "adopt_vpp_safety_baseline", adopt_vpp_safety_baseline,
+        schema=vol.Schema({
+            vol.Required("confirmation"): vol.In(("KEEP CURRENT SCHEDULES - NO INVERTER WRITES",)),
+            vol.Required("expected_baseline_hash"): str,
+            vol.Required("expected_current_hash"): str,
+            vol.Optional("entry_id"): str,
+        }), supports_response=SupportsResponse.ONLY,
+    )
+
+    async def start_vpp_action(call):
+        from zoneinfo import ZoneInfo
+        from .vpp_dispatch import DispatchError
+        async with pilot_lock:
+            entry = _vpp_entry(call.data)
+            coordinator = entry.runtime_data
+            host, port = coordinator._connection_details()
+            try:
+                result = await coordinator.vpp_dispatch.start(
+                    host=host, port=port, direction=call.data["direction"],
+                    duration_minutes=call.data["duration_minutes"], delay_minutes=call.data["delay_minutes"],
+                    confirmation=call.data["confirmation"],
+                    local_now=datetime.now(ZoneInfo(hass.config.time_zone or "Australia/Adelaide")),
+                )
+                return result
+            except Exception as exc:
+                raise vol.Invalid(str(exc)) from exc
+            finally:
+                await coordinator.async_refresh()
+
+    async def stop_vpp_action(call):
+        async with pilot_lock:
+            entry = _vpp_entry(call.data)
+            coordinator = entry.runtime_data
+            host, port = coordinator._connection_details()
+            try:
+                return await coordinator.vpp_dispatch.stop(host=host, port=port)
+            except Exception as exc:
+                raise vol.Invalid(str(exc)) from exc
+            finally:
+                await coordinator.async_refresh()
+
+    hass.services.async_register(
+        DOMAIN, "start_vpp_action", start_vpp_action,
+        schema=vol.Schema({
+            vol.Required("direction"): vol.In(("charge", "discharge")),
+            vol.Required("duration_minutes"): vol.All(whole_minutes, vol.Range(min=1,max=1440)),
+            vol.Required("delay_minutes"): vol.All(whole_minutes, vol.Range(min=0,max=1440)),
+            vol.Required("confirmation"): vol.In(("START TEMPORARY BATTERY ACTION AND RESTORE MY SETTINGS",)),
+            vol.Optional("entry_id"): str,
+        }), supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, "stop_vpp_action", stop_vpp_action,
+        schema=vol.Schema({vol.Optional("entry_id"): str}), supports_response=SupportsResponse.ONLY,
     )
 
     # Forecast settings update ONLY this HA config entry. Never touches Modbus.
@@ -822,11 +1009,20 @@ class SajTOUCoordinator(DataUpdateCoordinator):
             # polling. Verify the ENTIRE schedule block twice, not just masks.
             # Otherwise an old slot could be paired with a new mode/mask.
             async def complete_snapshot():
+                from .tou_export_control import read_export_permission
+                # Optional on other hardware: unknown permission disables its
+                # own control, without hiding existing schedule readback.
+                try:
+                    permission = await read_export_permission(client)
+                except Exception as exc:
+                    _LOGGER.debug("TOU export readback unavailable: %s", exc)
+                    permission = None
                 return (
                     await read(CHARGE_START, CHARGE_COUNT),
                     await read(DISCHARGE_START, DISCHARGE_COUNT),
                     (await read(MODE_ADDR, 1))[0],
                     (await read(FALLBACK_ADDR, 1))[0],
+                    permission,
                 )
 
             first = await complete_snapshot()
@@ -835,17 +1031,25 @@ class SajTOUCoordinator(DataUpdateCoordinator):
                 raise UpdateFailed(
                     "TOU settings changed during readback; retry next poll")
 
-            config = decode_config(*first)
+            config = decode_config(*first[:4])
             previous = self.data
             checked_at = datetime.now(timezone.utc)
+            permission_changed = (previous is not None and
+                previous.get("tou_export_permission") in (0, 1) and first[4] in (0, 1) and
+                previous["tou_export_permission"] != first[4])
             if (previous is not None and
-                    active_signature(config) != active_signature(previous["config"])):
+                    (active_signature(config) != active_signature(previous["config"]) or permission_changed)):
                 self.change_count += 1
                 self.last_device_change = checked_at
                 self.last_changes = describe_changes(previous["config"], config)
+                if permission_changed:
+                    self.last_changes += ("TOU battery export: " +
+                        ("Allowed" if previous["tou_export_permission"] else "Blocked") + " → " +
+                        ("Allowed" if first[4] else "Blocked"),)
             self.last_successful_poll = checked_at
             return {
                 "config": config,
+                "tou_export_permission": first[4],
                 "timestamp": checked_at,
                 "change_count": self.change_count,
                 "last_device_change": self.last_device_change,
@@ -884,6 +1088,9 @@ async def async_setup_entry(hass: HomeAssistant, entry):
             title="SAJ H2 VPP supervisor — review required",
             notification_id="saj_h2_vpp_review_"+entry.entry_id,
         )
+    from .vpp_dispatch import VPPDispatch
+    coordinator.vpp_dispatch = VPPDispatch(hass, entry)
+    await coordinator.vpp_dispatch.load()
     entry.runtime_data = coordinator
     # Forecast is an independent read-only weather fetch, never required for
     # inverter setup. Failure must not block existing TOU controls.
@@ -980,6 +1187,25 @@ async def async_setup_entry(hass: HomeAssistant, entry):
         await vpp_watchdog_tick()
     entry.async_on_unload(async_track_time_interval(
         hass,scheduled_vpp_tick,timedelta(seconds=20)))
+    async def live_action_tick(_now=None):
+        dispatch = coordinator.vpp_dispatch
+        if dispatch.record["status"] not in ("waiting", "scheduled", "running", "recovering"):
+            return
+        lock = hass.data[DOMAIN]["pilot_lock"]
+        async with lock:
+            previous = dispatch.record["status"]
+            host, port = coordinator._connection_details()
+            try:
+                await dispatch.tick(host=host, port=port)
+            except Exception as exc:
+                _LOGGER.error("Temporary battery action needs review: %s", exc)
+                async_create_notification(hass, str(exc)+( " Open VPP quick actions and press Stop to check and restore."
+                    if dispatch.owns_settings else " The action was not started. Open VPP quick actions for details."),
+                    title="Battery action needs attention", notification_id="saj_live_action_"+entry.entry_id)
+            if dispatch.record["status"] != previous:
+                await coordinator.async_refresh()
+    entry.async_on_unload(async_track_time_interval(hass,live_action_tick,timedelta(seconds=10)))
+    hass.async_create_task(live_action_tick())
     return True
 
 

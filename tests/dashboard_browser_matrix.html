@@ -3,7 +3,7 @@
 <title>Dashboard browser matrix</title>
 <body>
 <script>
-const expected=[360,1450],results=new Map();
+const expected=[360,800,1450],results=new Map();
 window.addEventListener('message',event=>{
   if(![...document.querySelectorAll('iframe')].some(f=>f.contentWindow===event.source))return;
   results.set(event.data.width,event.data.result);

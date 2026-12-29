@@ -5,3 +5,5 @@ __pycache__/
 *.pem
 *.p12
 secrets.yaml
+# Live commissioning evidence may contain owner-specific network metadata.
+docs/evidence/

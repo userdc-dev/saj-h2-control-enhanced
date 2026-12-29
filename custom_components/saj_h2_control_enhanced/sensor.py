@@ -4,6 +4,10 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
+from .automation_interface import (
+    API_VERSION, AUTOMATION_ENTITIES, automation_unique_id, action_snapshot,
+    settings_snapshot, restoration_state, planned_timestamp, export_control_snapshot,
+)
 
 DETAILS = {
     "operating_mode": "Operating mode",
@@ -55,13 +59,16 @@ class SajTOUSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
+        dispatch = getattr(self.coordinator, "vpp_dispatch", None)
+        action = dispatch.status() if dispatch is not None else {"status": "unavailable"}
         if not self.coordinator.data or not self.coordinator.last_update_success:
-            return {"saj_tou_role": self.key,
+            return {"vpp_action": action,"saj_tou_role": self.key,
                     "saj_tou_entry_id": self.coordinator.entry.entry_id,
                     "read_only": True, "write_controls_available": False}
         data = self.coordinator.data
         config = data["config"]
         base = {
+            "vpp_action": action,
             "last_verified_read": data["timestamp"].isoformat(),
             "last_device_change": (data["last_device_change"].isoformat()
                                    if data["last_device_change"] else None),
@@ -79,6 +86,7 @@ class SajTOUSensor(CoordinatorEntity, SensorEntity):
             })
         elif self.key == "outside_schedule":
             base["raw_fallback_code"] = config.fallback
+            base["raw_tou_battery_export_code"] = data.get("tou_export_permission")
         elif self.key == "charge_count":
             base["slot_enable_mask"] = config.charge_mask
         elif self.key == "discharge_count":
@@ -115,6 +123,14 @@ class SajEditableForecastSensor(CoordinatorEntity, SensorEntity):
         }
 
     @property
+    def available(self):
+        # This entity also publishes saved learning and editable settings.
+        # HA discards extra_state_attributes for unavailable entities, so a
+        # weather outage must not make that independent local metadata vanish.
+        # native_value remains unknown and weather_available stays false.
+        return True
+
+    @property
     def native_value(self):
         if not self.coordinator.last_update_success:
             return None
@@ -129,6 +145,10 @@ class SajEditableForecastSensor(CoordinatorEntity, SensorEntity):
             "saj_tou_entry_id": self.coordinator.entry.entry_id,
             "read_only": True,
             **data,
+            "learning": self.coordinator.learning_snapshot(),
+            "weather_available": bool(self.coordinator.last_update_success and not self.coordinator.weather_error),
+            "forecast_data_available": bool(self.coordinator._forecast_hours),
+            "weather_error": self.coordinator.weather_error,
             "settings": data.get("settings", settings_for(self.coordinator.entry)),
         }
 
@@ -197,9 +217,20 @@ class SajEnergyBridgeSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         estimated=self.source.startswith("accounting:")
         grid=self.key.startswith("grid_")
-        return {
+        accounting = self.coordinator.data.get("accounting", {}) if self.coordinator.data else {}
+        today = accounting.get("today", {}) if isinstance(accounting, dict) else {}
+        today_key = {
+            "solar_production_energy": "solar_kwh",
+            "home_consumption_energy": "home_kwh",
+            "battery_charged_energy": "battery_charge_kwh",
+            "battery_discharged_energy": "battery_discharge_kwh",
+            "grid_import_energy_estimate": "import_kwh",
+            "grid_export_energy_estimate": "export_kwh",
+        }.get(self.key)
+        attrs = {
             "source":"Home Assistant recorded SAJ Safe Monitor data",
             "saj_energy_role":self.key,
+            "saj_energy_entry_id":self.coordinator.entry.entry_id,
             "read_only":True,
             "direction_unverified":grid,
             "estimated_not_billing_meter":estimated,
@@ -209,6 +240,9 @@ class SajEnergyBridgeSensor(CoordinatorEntity, SensorEntity):
                 if estimated else
                 "Uses existing lifetime inverter counter or instantaneous power/SOC."),
         }
+        if today_key and isinstance(today.get(today_key), (int, float)):
+            attrs["today_kwh"] = round(today[today_key], 3)
+        return attrs
 
 
 class SajCostEstimateSensor(CoordinatorEntity, SensorEntity):
@@ -249,6 +283,12 @@ class SajCostEstimateSensor(CoordinatorEntity, SensorEntity):
             "current_tariff":data.get("current_tariff"),
             "today":data.get("costs",{}).get("today"),
             "month":data.get("costs",{}).get("month"),
+            "live_battery":{
+                "available":data.get("monitor_available",False),
+                "read_at":data.get("monitor_read_at"),
+                "power_w":data.get("battery_power"),
+                "soc_percent":data.get("battery_soc"),
+            },
             "direction_unverified":True,
             "estimation_not_billing":True,
             "read_only":True,
@@ -256,8 +296,74 @@ class SajCostEstimateSensor(CoordinatorEntity, SensorEntity):
         }
 
 
+class SajAutomationSensor(CoordinatorEntity, SensorEntity):
+    """Stable machine-readable state, reusing existing polling/journal only."""
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_icon = "mdi:robot-outline"
+
+    def __init__(self, coordinator, key):
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_name = AUTOMATION_ENTITIES[key]
+        self._attr_unique_id = automation_unique_id(coordinator.entry.entry_id, key)
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, coordinator.entry.entry_id)},
+            "name": "SAJ H2 TOU Readback", "manufacturer": "SAJ",
+            "model": "H2 · separate read-only settings",
+        }
+        if key in ("action_start", "action_end"):
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        if key in ("action_duration", "action_delay"):
+            self._attr_native_unit_of_measurement = "min"
+
+    @property
+    def available(self):
+        # Preserve durable action/recovery state when live readback is down.
+        return self.key != "tou_settings" or bool(self.coordinator.last_update_success and self.coordinator.data)
+
+    @property
+    def native_value(self):
+        if self.key == "interface": return f"v{API_VERSION}"
+        if self.key == "export_control": return export_control_snapshot(self.coordinator)["status"]
+        if self.key == "tou_settings":
+            settings = settings_snapshot(self.coordinator)
+            return sum(s["enabled"] for direction in ("charge", "discharge")
+                       for s in settings[direction]["slots"]) if settings else None
+        action = action_snapshot(self.coordinator)
+        if self.key == "action_status": return action.get("status", "unavailable")
+        if self.key == "action_direction": return action.get("direction") or "none"
+        if self.key == "restoration_status": return restoration_state(action)
+        if self.key in ("action_start", "action_end"):
+            return planned_timestamp(action.get("start_local" if self.key == "action_start" else "end_local"))
+        return action.get("duration_minutes" if self.key == "action_duration" else "delay_minutes")
+
+    @property
+    def extra_state_attributes(self):
+        settings = settings_snapshot(self.coordinator)
+        attrs = {
+            "saj_automation_api_version": API_VERSION, "saj_automation_role": self.key,
+            "saj_tou_entry_id": self.coordinator.entry.entry_id, "read_only": True,
+            "readback_available": settings is not None,
+            "last_verified_read": settings["verified_at"] if settings else None,
+            "discovery_action": f"{DOMAIN}.get_automation_interface",
+        }
+        if self.key == "interface":
+            attrs.update(automatic_price_dispatch_enabled=False,
+                         noninteractive_service_calls=True, provider_adapter_required=True)
+        if self.key == "tou_settings": attrs["settings"] = settings
+        if self.key == "export_control":
+            attrs["last_inspection"] = export_control_snapshot(self.coordinator)
+            attrs["inspection_only"] = True
+        if self.key == "action_status": attrs["action"] = action_snapshot(self.coordinator)
+        if self.key in ("action_start", "action_end", "action_duration", "action_delay"):
+            attrs["timing_semantics"] = "planned_or_last_action_not_measured_execution"
+        return attrs
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     entities = [SajTOUSensor(entry.runtime_data, key) for key in DETAILS]
+    entities.extend(SajAutomationSensor(entry.runtime_data, key) for key in AUTOMATION_ENTITIES)
     forecast = getattr(entry.runtime_data, "editable_forecast", None)
     if forecast is not None:
         entities.append(SajEditableForecastSensor(forecast))

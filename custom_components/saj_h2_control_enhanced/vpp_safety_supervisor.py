@@ -143,6 +143,7 @@ class VPPSafetySupervisor:
         self._lock = asyncio.Lock()
         self.record = empty_record()
         self.record["entry_id"] = self.entry_id
+        self._journal_trusted = True
 
     def _now(self):
         return aware_utc(self._clock())
@@ -152,6 +153,12 @@ class VPPSafetySupervisor:
         # A full raw schedule snapshot is stored locally but must not be sent
         # to every browser tab. Only its fingerprint/verification is shown.
         result.pop("baseline", None)
+        result.pop("previous_baseline", None)
+        result["can_adopt_baseline"] = bool(
+            self._journal_trusted and self.record.get("baseline") is not None and
+            self.record["status"] in ("rehearsal_interrupted", "review_required") and
+            self.record.get("baseline_check") == "changed_externally" and
+            self.record.get("last_readback_hash"))
         result["write_sent"] = False
         result["live_activation_supported"] = False
         result["can_dispatch"] = False
@@ -192,6 +199,7 @@ class VPPSafetySupervisor:
                 if saved is None:
                     return self.status()
                 self.record = check_record(saved, self.entry_id)
+                self._journal_trusted = True
                 if self.record["status"] in ACTIVE:
                     next_record = self._transition(
                         "rehearsal_interrupted", "home_assistant_restarted",
@@ -203,6 +211,7 @@ class VPPSafetySupervisor:
                     await self._commit(next_record)
             except Exception as exc:
                 # Do not overwrite corrupted/unknown journal evidence.
+                self._journal_trusted = False
                 self.record = empty_record()
                 self.record.update(
                     entry_id=self.entry_id, status="review_required",
@@ -298,6 +307,7 @@ class VPPSafetySupervisor:
             if self.record.get("baseline") is None:
                 raise SupervisorError("No retained baseline to verify")
             now = self._now()
+            compared = None
             try:
                 compared = snapshot_hash(full_snapshot(snapshot))
                 result = ("unchanged" if compared == self.record["baseline_hash"]
@@ -312,10 +322,45 @@ class VPPSafetySupervisor:
             next_record = self._transition(
                 new_status, "explicit_read_only_baseline_check", now,
                 baseline_check=result,
+                last_readback_hash=compared,
                 last_verified_utc=now.isoformat() if result=="unchanged" else None,
                 error=(None if result=="unchanged" else
                        "Stored baseline does not match device; manually inspect "
                        "all 7+7 schedules before further use."),
+            )
+            await self._commit(next_record)
+            return self.status()
+
+    async def adopt_current_baseline(self, snapshot, *, confirmation,
+                                    expected_baseline_hash, expected_current_hash):
+        """Keep a reviewed current configuration; change only the dry-run journal.
+
+        A legitimate schedule edit may make an old rehearsal baseline obsolete.
+        Never restore old registers or dismiss an unknown/corrupt write journal.
+        """
+        async with self._lock:
+            if confirmation != "KEEP CURRENT SCHEDULES - NO INVERTER WRITES":
+                raise SupervisorError("Exact keep-current-schedules confirmation required")
+            if not self._journal_trusted:
+                raise SupervisorError("Untrusted journal requires manual investigation")
+            check_record(self.record, self.entry_id)
+            if not self.status()["can_adopt_baseline"]:
+                raise SupervisorError("Verify the changed dry-run baseline before adopting it")
+            raw = full_snapshot(snapshot)
+            current_hash = snapshot_hash(raw)
+            if (expected_baseline_hash != self.record.get("baseline_hash") or
+                    expected_current_hash != self.record.get("last_readback_hash") or
+                    current_hash != expected_current_hash):
+                raise SupervisorError("Schedule readback changed; verify again before adopting")
+            now = self._now()
+            next_record = self._transition(
+                "idle", "user_kept_verified_current_schedules", now,
+                previous_baseline=copy.deepcopy(self.record["baseline"]),
+                previous_baseline_hash=self.record["baseline_hash"],
+                baseline=raw, baseline_hash=current_hash,
+                last_readback_hash=current_hash, baseline_check="adopted_current_verified",
+                last_verified_utc=now.isoformat(), started_utc=None, ends_utc=None,
+                direction=None, duration_minutes=None, run_id=None, proposed_slot=None,
             )
             await self._commit(next_record)
             return self.status()

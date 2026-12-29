@@ -12,6 +12,604 @@
 >
 > **Brand spelling preference:** call the SAJ mobile application **elekeeper** (lowercase) in all new messages and UI. Older archive entries may use the old capitalization.
 
+## 2026-12-27 — current deployment: v0.5.47 forecast visibility repair
+
+**Additional18:56 read-only diagnosis:** [control-path check](docs/CURTAILMENT_CONTROL_PATH_CHECK_2026-12-27.md)
+directly verified0x3630..31=[1,1], **0x3635=1 (reverse-flow master already enabled)**,
+0x4030=1,MeterAonline1,export[0,0,1],requested/effective mode0/0,healthy.
+MeterA's own−1392W equals the system-grid reading; actual export persists.
+No missing documented master enable or meter-off fix was found. No inverter
+writes/deployment/restart. Other public projects supply the same map or claims
+without a verified S3-A activation path. SAJ eManager upgrade table omits S3-A;
+do not apply T2 firmware versions or claim an upgrade diagnosis. Exact cause
+still unresolved; technical enquiry updated, **not sent**. No trial active.
+
+**COMPLETE,18:40 Adelaide; supersedes all ACTIVE test notes below:** read-only
+session10336 exited0 at18:38:52,76samples/three manual changes/no read errors.
+No inverter writes or restoration. Owner requested **leave manual settings active**.
+Final positive~495W interval remained above1.889kW export. Config changes prevent
+claiming a single20min steady combination. Owner subsequently changed target to0;
+18:39:53–56double read **export[0,0,1], mode0, output1100, masks0**, healthy,
+SOC100%,PV~2.73kW/house~0.90kW/export~1.85kW. Both old watchdog PIDs absent.
+Ten installed hashes unchanged; learning51h/historical71/issued44/scored42 intact.
+Native timed-export schedule disappears with **one day as well as all days**
+(owner confirmed); not simply an all-days defect or established firmware cause.
+No mapping for that table/enable; no blind writes. Curtailment remains unresolved.
+Read [final report](docs/MANUAL_CURTAILMENT_COMBINATION_TEST_2026-12-27.md) and
+[raw evidence overview](docs/evidence/manual-combination-2026-12-27/overview.json).
+No test worker/watchdog remains active. No Max charge action ran.
+
+**Latest owner observations, 18:37 Adelaide (supersedes initial configuration below):**
+manual recorder now shows mode0/Self-consumption, output1100/110%, export[50,0,1]
+(about495W target). Owner edits observed at18:28:05 (export to50), about18:30
+(output to1100),18:32:17 (mode to0). Site export still~2kW with full idle battery
+and real surplus. Owner additionally reports **Time of Use Export Limitations**
+switch AND newly added schedule disappear after Save/reopen; they selected
+**all days**, no error shown. Times/power/Save feedback wording unknown.
+This is owner-reported persistence/readback failure, not proof of unsupported
+firmware. That schedule's register mapping is not identified; existing0x3660
+is battery-export permission and must not be reused for this feature. A
+one-day-vs-all-days native-app comparison has been requested; result pending.
+User screenshot confirms app range−1000..9900W; negative semantics unverified.
+Both retired watchdog PIDs2036318/2045725 confirmed absent by host/proc read.
+
+**ACTIVE read-only manual-combination observation, 18:18 Adelaide:** owner
+deliberately changed output to10% and combined it with export limiting, then
+confirmed **Soft/Hard generation limit** and explicitly **leave the manual
+combination active afterward**. Do not restore the old defaults. The previous
+owner-Save observer exited on that outside change at18:11; old watchdog2045725
+has been stopped and its journal markedexternal_change_preserved. Its updated
+recover method now treats manual release as terminal. Current process:
+`/config/.saj-h2-backups/manual-combination-20261227T074828Z`, root session
+**10336**, read-only twenty minutes to about**18:38:50**. It sends no inverter
+writes and records setting changes, so do not claim steady20min if user edits.
+Current fields: mode1, masks[0,0], output100(10%), export[65435,0,1], fallback1.
+Unsigned65435 is signed−101 (~−1000W on earlier scale); owner negative-intent
+clarification is pending. Do not assume it means import or identifies the lower
+selector. User reduced house load, establishing PV3.7kW versus house1.2kW and
+export2.5kW; startPV3613W/export2572W/SOC100%, no faults. Read
+[the current manual-combination report](docs/MANUAL_CURTAILMENT_COMBINATION_TEST_2026-12-27.md)
+and actual metadata before further work. Existing installed HA remainsv0.5.47.
+
+**Earlier owner-Save follow-up, 18:02 Adelaide (superseded):** the first intended twenty-minute
+worker lost network at17:50 and exited. Its independent watchdog restored1100
+at17:51:27 and verified all guards unchanged. Owner then explicitly reported
+saving **30.3% at17:52**, reactivating raw303 after that restoration. A fresh
+observer has adopted that existing owner setting **without an activation write**:
+`/config/.saj-h2-backups/adopted-output-20261227T073209Z`.
+Host watchdog PID**2045725**, root session**88446**, exact restoration deadline
+**18:13 Adelaide** (21 minutes from the reported minute, guaranteeing at least
+20 minutes after its latest possible second). Do not end/deploy/restart while
+active. This observer permits only restore1100, no activation; same original
+TOU/profile/protection baseline matched, exportOff. Independent17:56 read and
+18:02 adoption both confirmed raw303 and healthy generation above the target.
+There is a telemetry gap before adoption: do not claim continuous full20-minute
+recording from the app Save. Read [the current long-window report](docs/LONG_CURTAILMENT_DELAY_TEST_2026-12-27.md)
+and actual journal before proceeding. Earlier no-active-test statements below
+describe preceding completed tests. No battery Max charge test ran.
+
+**Latest investigation, 17:40 Adelaide:** owner specifically requested testing
+Stanus74's curtailment implementation. The actual pinned upstream export handler
+was executed in isolated supervised trials; it writes only FC06 0x365A and does
+not enable 0x365C or supply an apply/Hard selector command. Adding the missing
+enable and idle TOU mode still failed during a complete six-minute window
+(mean export 3.764 kW against zero). Separate 0x3650 single-word FC16 comparisons
+also did not demonstrate limiting. Owner directly paired raw 303 with elekeeper
+**30.3% grid-port output power**, then confirmed pressing that field's Save.
+The native Save observation ended early on communication timeout; do not claim
+a continuous full five-minute native Save test. A final six-minute FC16 window
+completed without communication failure: reported AC 5.222–5.567 kW against a
+nominal 3 kW setting, with late site export about 4.7–4.8 kW. The test harness
+now reconnects before one FC03 retry to discard a late transaction response;
+writes remain one-shot. This is isolated test code, not a deployed HA change.
+**All four new workers/watchdogs finished, exact original settings restored and
+independently double-checked at 17:40.** No test is active. Current export Off,
+output raw 1100 (110%), mode 0, zero enabled masks, normal generation, learning
+51 h / 71 historical / 44 issued / 42 scored. Installed v0.5.47 hashes unchanged.
+277 offline tests: 275 pass / two platform skips. Read
+[source audit, live results and evidence](docs/STANUS_CURTAILMENT_INVESTIGATION_2026-12-27.md).
+The prepared SAJ technical enquiry was **not sent**. Curtailment remains
+unresolved and no live HA export actuator has been enabled.
+
+**Earlier result, 15:29 Adelaide:** owner reported saving 5 kW then selecting
+**Hard export limit**. The target is readback-confirmed; persistence of the lower
+selector after its own Save/reopen is unconfirmed, with no identified address.
+A supervised observation adopted the owner's setting without an activation
+write, then restored export Off. A separate six-minute functional 0x3650 trial
+(1100→303→1100) also failed to reduce solar production. **Curtailment remains
+unresolved and not commissioned.** Both workers and host watchdogs finished;
+independent double check verifies export [1100,0,0], ceiling 1100, unchanged
+TOU/profile/protection guards and healthy generation. The lower app selector
+remains the owner's choice; do not claim to have restored Soft. Read
+[the current physical test report](docs/HARD_EXPORT_LIVE_TEST_2026-12-27.md).
+The earlier [preparation](docs/HARD_EXPORT_TEST_PREPARATION_2026-12-27.md) is
+retained with the superseding result. Installed HA remains v0.5.47, hashes
+unchanged; learning remains 51 h / 71 historical hours / 44 issued / 42 scored.
+257 offline tests discovered: 255 pass, two platform skips. No trial is active.
+Do not repeat unchanged target tests or guess missing registers.
+
+The owner's missing forecast learning is now fixed and verified in the live UI:
+**51 h / Validated / 42 saved predictions scored / 8.97 kWh MAE**. No learning
+store was cleared or restored from an older backup. Read
+[the complete failure, correction and verification](docs/FORECAST_VISIBILITY_FIX_2026-12-27.md).
+Weather startup DNS failures exposed two bugs: absent metadata displayed as
+zero (v0.5.46), then HA suppressing all forecast discovery/learning attributes
+because weather made the entity unavailable (fixed in v0.5.47). The combined
+metadata entity remains available, numeric forecast unknown on failed weather,
+with explicit weather status. Do not remove that availability override.
+
+The routine historical scan subsequently succeeded: 71 eligible historical
+hours and 30.8% retrospective improvement; live learned hours remain 51.
+All 44 issued forecast records, live hourly factors and layout key match the
+preinstall backup exactly. 231 Python tests: 229 pass, two platform skips;
+JS smoke/syntax and actual installed-HA outage serialization pass. Controller
+only deployment, config check/restart, unchanged full TOU readback, original
+monitor/history preserved. Backup: verification-20261227T020144Z.
+
+v0.5.45 also installed read-only export inspection: candidate 0x365A..0x365C
+double read [1100,0,0], owner elekeeper app says Off. This confirms mode 0
+only; it does not verify the watt scale or active limit control. See
+[export preparation](docs/SOLAR_EXPORT_PREPARATION.md). User explicitly requests
+actual bounded export/curtailment tests and says active dashboard URL is allowed.
+**Subsequent owner-authorized physical trials are now documented in
+[the live export test report](docs/SOLAR_EXPORT_LIVE_TEST_2026-12-27.md).** Zero
+(two/six minutes) and app-confirmed 3 kW (six minutes), using FC06, saved correctly
+but did not reduce actual export. The fourth same-target FC16 one-word-format
+comparison also failed: mean export 6.925 kW versus a saved 3 kW target.
+**All four trials completed and restored [1100,0,0]**, independently double-read,
+with unchanged complete TOU/protection snapshots. All host watchdogs exited;
+no trial remains active. Final sample time 13:08:34 Adelaide. Owner screenshots confirm
+Soft export limit and timed export limitation Off; Meter A is online. Raw 303
+pairs with app 3000 W, but no working physical export actuator is commissioned.
+There were 219 power observations, no sampled import/new faults, SOC 100% and
+16 verified writes confined to 0x365A/0x365C. The next useful comparison is the
+app's own Save/apply operation under a fresh bounded watchdog; actual phone/app
+access is needed. This historical next-step note is superseded by the owner-led
+Hard observation and functional ceiling test above. Do not guess registers.
+Raw evidence and summaries are retained in docs/evidence/solar-export-2026-12-27.
+15 new offline pilot tests pass; full suite 246 discovered / 244 pass / two
+platform skips. Installed controller hashes and forecast metadata remain intact
+(51 h / 71 historical hours / 44 issued records / 42 scored days).
+The installed integration remains v0.5.47; test scripts are isolated under
+backups and tools/commissioning, not an enabled HA control. No nighttime/paid
+max-charge test authorized.
+Live manual Stop and full-slot overnight tests also remain pending. Preserve
+current zero enabled masks; old Friday schedules in earlier backups are obsolete.
+
+## 2026-12-27 — v0.5.44 automation foundation (historical deployment)
+
+**10:02 Adelaide update:** the owner explicitly added solar curtailment and
+adjustable solar/whole-site export limits as future VPP requirements. These are
+now recorded in SMART_ENERGY_ROADMAP.md / AUTOMATION_INTERFACE.md. No solar
+curtailment, dynamic export-cap action or supporting register is commissioned.
+The battery-only TOU export permission must not be mistaken for solar control.
+
+The one-time daytime charge assessment completed read-only: SOC 100%, PV about
+9.04 kW, home about 1.36 kW, configured Solar sponge import AUD 0.14146/kWh.
+BMS charge-current allowance was zero. No Max charge test was started or test
+cost incurred. A hypothetical 9.9 kW grid import for five minutes would cost
+about AUD 0.1167 at that saved tariff; this is an estimate, not a live price or
+actual spend. Full TOU settings were unchanged. See
+[docs/DAYTIME_CHARGE_CHECK_2026-12-27.md](docs/DAYTIME_CHARGE_CHECK_2026-12-27.md).
+The completed one-time automation `02eeda2c-b997-4f91-b72e-f95050fbe6aa` was
+**deleted successfully**. Mentions of an upcoming 10:00 follow-up below are
+historical; do not assume it is still scheduled or create another unasked.
+Live Max charge / manual Stop and overnight capacity tests remain pending.
+
+**New persistent owner goal:** easy future interoperability with Amber, other
+VPPs, live/upcoming AEMO/other price sources, future EVs/chargers and the existing
+Panasonic aircon. Coordinate solar+battery+grid and flexible loads, including
+genuinely negative retail import intervals. Routine decisions should run without
+interactive warnings/prompts after one-time scope/rule configuration. This request
+authorizes preparation, not immediate paid/night operation. Read and preserve
+[docs/SMART_ENERGY_ROADMAP.md](docs/SMART_ENERGY_ROADMAP.md) and the concrete
+[docs/AUTOMATION_INTERFACE.md](docs/AUTOMATION_INTERFACE.md).
+
+v0.5.44 is installed. `automation_interface.py` provides API v1 discovery,
+canonical unique IDs, cached all-slot settings snapshots, restoration semantics,
+timezone-aware planned timestamps and signed price unit conversion. Nine new
+`SajAutomationSensor` entities reuse the existing coordinator/journal; no extra
+polling or Modbus path. Roles: interface, action_status, action_direction,
+action_start, action_end, action_duration, action_delay, restoration_status,
+tou_settings. Unique ID: `<entry_id>_automation_<role>`. Existing unique IDs remain
+unchanged. Actual IDs are registry-resolved so renamed entities still work.
+
+`get_automation_interface` selects one loaded control entry and returns actual
+IDs for the new sensors, existing TOU/settings, monitor bridge and forecast;
+existing service identifiers/bounds/units; current action; and all seven rows in
+each direction with enabled flags. It returns cached state only, explicitly
+read_only true / write_sent false, and never refreshes or invokes an action.
+Failed readback yields current_settings null; durable journal/action state stays
+available. Untrusted journal status becomes review. Disabled rows may retain
+invalid/stale raw values. Planned times are not measured physical execution.
+Legacy completed journals without exact_restoration retain completed_recorded.
+
+This is **read-only sensors plus existing command services**, not writable
+number/select/time/button platforms or a new optimizer. Batch TOU plan/apply
+remains the change path; do not introduce competing per-field write controllers.
+Existing start/stop and setting services are already callable without browser
+dialogs: the automation supplies configured authorization data. Manual dashboard
+dialogs remain; fresh checks, command lock, limits and no-blind-retry behavior
+remain. Hardcoded capability flags say optimizer/price dispatch/external-load
+control are not installed/enabled. Do not describe these as a new working switch.
+
+Price preparation distinguishes retail/wholesale, import cost/export revenue,
+currency/unit, timezone-aware interval, issue time and current/forecast kind.
+`normalize_price` only converts signed AUD/kWh, c/kWh or AUD/MWh; it does not
+calculate retailer fees/taxes/demand charges or turn wholesale into retail.
+No feed/adaptor is connected. Future implementation requires fresh covering data,
+single-controller ownership/manual override and bounded device-specific adapters.
+No EV model, charger or climate entity mapping has been selected. The official
+Amber integration/price-component and AEMO pre-dispatch sources are linked in
+the interface doc; do not infer specific endpoint payloads from this roadmap.
+
+Validation: **222 Python tests discovered: 220 passed, two POSIX-only Windows
+skips**; Node existing graph/control/recovery checks and JS syntax passed. Ten new
+tests cover unique IDs, renamed/missing registry IDs, all 14 rows/flags/numbers,
+readback failure, timestamp types/timezones, untrusted journal, legacy restoration
+semantics, signed unit conversion and absence of a refresh/write path. No frontend
+behavior changed except build version; v0.5.43 browser matrix remains relevant.
+HA config validation and 78 selectors / 19 services passed.
+
+Controller-only deployment backup:
+`/config/.saj-h2-backups/verification-20261226T191813Z`. Independent pre/post full
+raw readback matched exactly; both masks 0, mode 0, fallback 1, permission 1.
+Installed hashes matched, including new module and sensor.py. Registry read
+confirmed nine enabled new entities. Actual HA Tools → Actions call to the
+read-only discovery service returned api_version 1, real registry IDs,
+read_only true, write_sent false and the expected start/stop service map. An old
+saved apply_schedules YAML was replaced by selecting discovery; **only discovery
+was performed**, no schedule/action command. Inspection tab closed afterwards.
+The ordinary dashboard reloaded successfully as v0.5.44. No battery, EV or aircon
+action started; Safe Monitor/Recorder/learning/protection limits preserved.
+No credentials, cloud automation or provider connections added. No commits/pushes.
+
+Parent evidence: `v0544-python-tests.txt`, `live-v0544-preinstall-backup.txt`,
+`live-v0544-postinstall.txt`, `live-v0544-entity-registry.txt` (actual entity IDs).
+Current concrete entry ID is `01M6CT36AKQSZ2DYJWXHDDJJ8N`, but clients should use
+discovery rather than hard-code this installation. Pending physical tests and
+the existing daytime follow-up remain; never restore the old Friday enabled mask.
+
+## Previous deployment — v0.5.43 reliability improvements
+
+The owner approved draft recovery, clearer active runs, early warnings and a last
+result after reviewing the proposed priorities. v0.5.43 is installed and verified.
+No live battery action was started; no commits or pushes. Keep all existing
+night-charge/cost constraints and the existing 10:00 Adelaide follow-up.
+
+Draft recovery uses `window.sessionStorage` keys scoped to signed-in HA user ID
+and control entry ID. This protects reloads in the same tab; closing the tab may
+remove its storage. Stored schema 1 retains the original expected active-row
+baseline and the edited rows, expires after seven days, validates bounded rows,
+slots/times/power/day masks and strips untrusted extra fields. Invalid/oversized
+data is discarded. No user identity means no persistence. Storage errors do not
+crash the page and give a warning while a draft is dirty. Existing drafts remain
+in memory. Successful Save and confirmed discard clear the cache. Valid native
+time/power input is captured before blur; sliders and weekday edits persist too.
+
+Recovery is always a draft, never a service call or automatic Save. If active
+temporary settings own the inverter, initial recovery waits until they release
+it. Changed active-row baselines from elekeeper are retained as a conflict;
+the expected baseline is never silently replaced and Save is blocked until the
+owner reloads/makes a new draft. The actual backend fresh-read checks remain.
+
+`scheduleIssues` detects within/across-direction overlap on shared weekdays,
+missing days, invalid whole-percent/time and overnight slots. Warnings appear
+beside affected rows, and invalid drafts disable Save. Overnight splitting and
+its midnight-pause behavior remain unchanged. No raw register changes were added.
+
+`VPPDispatch.status()` exposes existing `active_utc` and `cleanup_utc`; a new
+waiting job clears old values. The client ignores device deadlines for a queued
+waiting job, then uses measured clock-adjusted deadlines once armed. A local
+one-second timer updates only the countdown/live-reading nodes; it cannot run
+commands, steal input focus or claim restoration before server confirmation.
+Timer cleanup occurs on disconnect. Battery stale/unavailable status is refreshed
+even without another monitor callback. Waiting/failed restores remain explicit.
+The small Last action details show direction, planned date/time, recorded result
+and exact-restoration/preserved-foreign-change flags where available. Older
+completed journals retain their recorded message without inventing new flags.
+The panel does not claim scheduled power was physically achieved.
+
+Validation: 212 Python tests discovered (210 passed, two POSIX-only Windows skips),
+Node graph/legend/control/recovery smoke and JS syntax passed. Actual Chrome DOM
+matrix passed at 360/800/1450 px. Coverage includes all 14 rows, recovery across
+fresh card instances, user/device scope, corrupt/blocked storage, original
+baseline conflicts, no service calls, valid input before blur, warnings, focused
+editor retention during countdown updates and timer cleanup. Fake-inverter test
+checks that delayed jobs do not inherit previous effective timestamps.
+
+Backup `/config/.saj-h2-backups/verification-20261226T190538Z`; no active action
+before deployment. Controller-only update, HA config validation and restart;
+installed source hashes (including dispatch/accounting) matched, and full raw
+inverter settings matched before/after. Both enabled masks remain 0, mode 0,
+fallback 1, export permission 1. Safe Monitor, Recorder, learning and protection
+limits were preserved. Parent evidence: `live-v0543-preinstall-backup.txt`,
+`live-v0543-postinstall.txt`, `v0543-python-tests.txt`, `v0543-browser-result.txt`.
+
+Actual Brave verification: v0.5.43 loaded. A local charge example Monday
+08:00–08:30 / 50% survived a full browser reload and displayed Recovered unsaved
+edits / Save still required. Adding a same-time discharge showed warnings on
+both rows and disabled Save. No Save/action service was invoked. These two test
+drafts were then cleared using confirmed Reload from inverter; the page returned
+to 0/7 + 0/7 with no unsaved/recovered notice. Last action displayed the recorded
+26 December 23:38–23:39 discharge and original-restoration message. Countdown
+was tested synthetically rather than by starting a paid/night battery action.
+
+Outstanding physical tests remain daytime Max charge, manual Stop during a
+running action, and full-capacity overnight operation. Do not mark them complete
+from this UI/synthetic verification. Do not restore the obsolete Friday enabled
+mask from older backups. The current baseline has no enabled schedules.
+
+## Previous deployment — v0.5.42 history defaults
+
+Historic Data now initializes `_historyVisible` with solar/home/soc true and
+battery/grid false. Both power legends remain interactive; no filtering or
+history-fetch behavior changed. The owner explicitly requested these defaults.
+Node graph/zoom/SOC/all-five-toggle smoke and JS syntax passed, as did all seven
+managed-dashboard migration tests and HA config validation. The installed real
+Energy page showed v0.5.42 with both traces hidden; clicking Battery restored its
+trace, clicking Grid restored its trace, and both were unticked again after this
+check. Do not claim the entire Python suite was rerun for this one-line default.
+
+Backup: `/config/.saj-h2-backups/verification-20261226T185329Z`; parent evidence
+`live-v0542-preinstall-backup.txt`, `live-v0542-postinstall.txt`. Installed source
+hashes and full unchanged raw inverter configuration verified. Both masks remain
+0. No schedule/action command was invoked, and no charge/discharge test was run.
+Previous night-charge/cost constraints and outstanding physical tests still apply.
+No commits or pushes. The v0.5.41 cycle layout remains installed as described below.
+
+## Previous deployment — v0.5.41 compact cycle editors
+
+v0.5.41 is installed and visually verified in the owner's Brave Control page.
+It follows the latest screenshot: one cycle title, inline weekday/power summary
+on wide screens, start/end row, grouped grid target/exact-percent/watts row,
+slider, aligned weekday buttons, Remove at the bottom. Start/End labels no longer
+promise a browser-specific 24-hour rendering; time values remain native, validated
+whole-minute HH:MM. Discharging correctly says **Grid export target**, even though
+the reference mockup reused the import label. The unchanged saved readback line
+is omitted; editing any saved row shows its actual baseline time/%/days. Sunday
+execution remains explicitly unverified; Saturday-only rows have no redundant
+warning. Overnight splitting and all confirmed-save/ownership guards remain.
+
+Validation: Node smoke/syntax, all seven generated-dashboard migration tests,
+and actual Chrome DOM/CSS matrix at 360/800/1450 px passed. Matrix exercises 7+7
+rows, expansion, grouped inputs, weekdays, baseline comparison, drafts, navigation,
+cancelled actions and no overflow. The previous v0.5.40 full Python result remains
+212 discovered / 210 passed / two skips; no backend behavior changed in v0.5.41.
+HA config check, 77 service selectors/18 services and installed hashes passed.
+
+Backup: `/config/.saj-h2-backups/verification-20261226T184623Z`. Before this update,
+the inverter had **0 charge and 0 discharge enabled**, mode 0, fallback 1 and
+export permission 1. The owner had disabled the former Friday row since v0.5.40;
+**do not reinstate that old enabled mask from an earlier baseline**. Full raw
+configuration matched exactly before/after deployment. No battery action or
+schedule-write service was invoked for this UI work. Safe Monitor, historical
+storage and protection settings were preserved. No commits/pushes.
+
+During live verification, the owner had two local example drafts (charge slot 1
+and discharge slot 1, Monday 08:00–08:30 at 50%). The fresh v0.5.41 page visibly
+retained these same two draft values and showed the new compact layout. They
+were **left unsaved**, with the Unsaved changes marker; do not treat them as
+inverter readback, save them, or discard them without the owner's intent.
+
+Parent workspace evidence: `live-v0541-preinstall-backup.txt`,
+`live-v0541-postinstall.txt`, `v0541-browser-result.txt`. The previously scheduled
+daytime charge check and pending physical full-capacity/overnight test remain
+unchanged; **no night-time or paid grid-charge test**.
+
+## Previous deployment — v0.5.40 installed and verified
+
+This section supersedes the historical stop points below. The approval-review
+quota reset; v0.5.39 was installed and its **0 · Now** default verified, followed
+by v0.5.40. No commits or pushes were made. No charge/discharge action was started
+during the v0.5.40 audit/UI update. Keep the owner's cost constraint: **no Max
+charge at night and no paid grid-charge test**. The existing one-time local
+follow-up remains scheduled for 10:00 Adelaide on 27 December; do not duplicate it.
+
+The owner's two supplied images are layout references. The final reference adds
+current **Operating** and **Outside TOU** badges beside **Connected to inverter**.
+v0.5.40 implements that row, one compact quick-action/mode panel, responsive
+number/unit timing, live battery watts/SOC, and expandable charge/discharge lists
+below. Normal guidance moved into **About these controls**; warnings and live
+confirmations remain. Save/discard controls appear when a draft or result needs
+them. Existing Energy, cost/forecast pages and graph interactions are retained.
+
+Additional audit fixes:
+
+- `energy_finance.py` now respects `monitor.last_update_success`. Failed HA polls
+  retain old data; that old reading must not accrue new energy/cost. Failed polls
+  clear interval anchors, so recovery does not bridge missing coverage. Daily
+  supply charges remain independent. Existing historical ledger is not rewritten.
+- The actual successful callback timestamp feeds `cost_estimate.live_battery`.
+  The card accepts only a fresh successful reading (90 seconds); failure/staleness
+  displays unavailable. Successful unchanged power samples stay fresh. Tariff
+  edits do not fake a fresh sample. Only the live-reading node updates, preserving
+  focus and unsaved schedule drafts. No extra Modbus polling was introduced.
+- Service minute parsing rejects fractional numbers/strings and booleans instead
+  of silently truncating them. Actual installed HA schema validation passed using
+  HA's probatio/voluptuous implementation, with no service invocation or Modbus.
+- If Stop detects a supported foreign config, it journals that fact, verifies
+  only the known mode 1→0 transition, and retains all foreign words/fallback/
+  permission. It ends `stopped_with_changes`, reports `exact_restoration=False`
+  and `external_changes_preserved=True`, with a visible warning. The original
+  baseline stays in the journal. Recovery cannot subsequently restore over it.
+  Lost acknowledgements remain review; unsupported modes/profile still send no
+  command. Normal Stop/expiry still requires exact baseline restoration.
+- A one-minute run entirely inside 23:59–00:00 is rejected with a clear reason
+  before any write. General overnight runs still disclose their one-minute pause.
+
+Validation: **212 Python tests discovered: 210 passed, two Windows/POSIX skips**;
+Node smoke and JS syntax passed. Chrome actual DOM/CSS matrix passed at **360,
+800 and 1450 px**, including 7+7 mixed-day rows, draft retention, focused-input
+live updates, action/cancellation payloads and no horizontal overflow. These are
+synthetic inverter tests, not new electrical commissioning. HA config check and
+77 service selectors/18 services passed. The real Brave Control page visibly
+showed both top badges, **0 · Now**, the compact panel, a live ~453 W discharge
+reading/80% SOC and the exact original single Friday 20:15–20:20 schedule.
+
+Preinstall backup: `/config/.saj-h2-backups/verification-20261226T182512Z`.
+The action journal was completed before installation. Controller files alone
+were updated, then HA validated/restarted. Independent postinstall full Modbus
+readback matched the preinstall raw words, masks, mode, fallback and permission.
+Installed hashes matched local source. Existing Safe Monitor, Recorder, protection
+limits, historical ledger and learning storage were preserved. Parent workspace
+logs: `live-v0540-preinstall-backup.txt`, `live-v0540-postinstall.txt`,
+`live-v0540-service-schema.txt`, `v0540-python-tests.txt`, `v0540-browser-result.txt`.
+
+**Outstanding physical tests:** Max charge (daytime/cost constraint), and a live
+overnight temporary run with all 7+7 slots occupied. The prior real five-minute
+discharge and automatic exact restoration remain valid evidence. No prepared
+overnight fill or midnight action payload was submitted. Sunday-only physical
+execution and a firmware-supported fixed battery-watt mode remain unverified.
+
+## Historical stop point — v0.5.37 installed, v0.5.38 prepared
+
+The quota blockage and pending UI deployment below were resolved by the current
+v0.5.39/v0.5.40 updates above. The overnight physical test is still pending.
+
+Read [current live evidence and pending procedure](docs/VPP_LIVE_ACTIONS.md)
+before any further inverter action. **Do not test Max charge at night**: the
+owner cancelled that test due to electricity cost. A one-time local thread
+follow-up is scheduled for 10:00 Adelaide on 27 December to check solar/charge
+settings and cost. Do not initiate paid grid charging as part of that check.
+
+The real 23:10–23:15 maximum discharge and automatic restore PASSED: approximately
+9.5 kW battery, 8.6 kW export, then normal house supply and zero export. Independent
+full raw readback matched the exact original baseline. Actual page row appeared
+and disappeared automatically. Mode controls also worked without manual Refresh.
+A later one-minute action's journal also reached completed/restored.
+
+Installed v0.5.37 has full-slot borrowing, two-window overnight splitting,
+integer Minutes/Hours, delayed-start persistence and inverter-clock compensation.
+These new overnight/full-capacity paths passed fake-inverter tests, **not a live
+overnight test**. All original inverter settings were restored before preparing
+that test. No new 7+7 capacity-test schedules or midnight action were submitted.
+
+Local v0.5.38 additionally has Start in **Now / Minutes / Hours**, with Now
+disabling/ignoring the integer; Run for **Minutes / Hours** only; server-backed
+timing display for an active job; disabled schedule form fields during ownership;
+and correct actual slot numbers in expanded headings. User superseded the earlier
+Days/Seconds ideas. Bounds are 24 hours; overnight runs disclose a one-minute
+23:59–00:00 pause. Preserve this final preference.
+
+**Blocking issue:** automatic approval review rejected the headless Chrome
+verification command because the usage quota was exhausted until **03:16 Adelaide,
+27 December**. The subsequent UI deployment and live overnight/capacity test were
+paused. This was a review failure, not an unsafe-action determination; do not
+bypass it with another execution path. Workspace edits/tests continued normally.
+Final v0.5.38 Python (204 discovered, 202 passed, two skips), Node and syntax checks
+passed. Its final Now/browser-layout check and deployment remain pending. Earlier
+Chrome matrix at 360/1450 passed before the final polish. No commits/pushes made.
+
+The workspace parent contains the verified backups/readback logs, deployment helper,
+`prepare_overnight_full_slots.py`, the owner's exact `overnight-owner-baseline.json`,
+and plan/apply payloads for fill, original-raw restoration and final masks. None of
+those prepared overnight payloads was executed. Never assume the old proposed
+23:58 time was actually scheduled; re-check time and owner state before continuing.
+
+## 2026-12-26 — v0.5.35 live VPP actions, explicit owner scope change
+
+The owner explicitly requested live timed charge/discharge from VPP quick actions,
+automatic TOU list updates, Start in/Run for selectors, Stop and removal of preview,
+status-check and rehearsal jargon. The historical rehearsal-only sections below
+describe older releases; they do not describe the current visible VPP feature.
+See [live actions and verification](docs/VPP_LIVE_ACTIONS.md).
+
+`vpp_dispatch.py` is a separate persistent live-action engine. It uses the existing
+commissioned TOU words and mode 0/1 only, with actual profile checks, SOC, clock,
+fault, overlap and free-slot checks. Full original raw schedules/mode are persisted
+before writes; each single attempt is journaled and verified. Completion/Stop
+restores the exact original raw words and mode. Restart cancels and restores an
+interrupted action instead of resuming it. Unknown external edits and untrusted
+journals block restoration; uncertain writes are never blindly retried. Existing
+mode/schedule/fallback/permission writes share the lock and are refused while the
+temporary action owns the baseline. No SOC/BMS/grid limits are changed.
+
+The inverter's timed window ends locally, but HA must be online to remove weekly
+recurrence. This limitation is shown in the page and confirmation. There is still
+no verified hardware one-shot/offline cleanup guarantee. The old read-only
+rehearsal engine and journal remain isolated and hidden, not repurposed as live.
+
+v0.5.34 fixed the mode Refresh dependency with awaited `async_refresh()` inside
+the shared lock; the frontend reads before confirming and avoids a write for an
+already-selected mode. Actual mode round trip verified 3.2/2.8 seconds with exact
+schedules preserved. Full schedule rows now have compact expandable summaries.
+
+v0.5.35 offline validation: 199 Python tests (197 passed, two Windows skips), Node
+smoke/syntax and Chrome 360/1450 px matrix passed. Controller-only update was
+backed up and HA configuration validated before restart. A real UI action has
+scheduled Saturday maximum discharge 23:10–23:15 in spare slot 2; its row appeared
+automatically below. Add electrical and exact cleanup evidence after observation.
+
+## 2026-12-26 — v0.5.33 power semantics and response speed follow-up
+
+The owner expects a battery-only 5 kW command, distinct from combined grid
+export. The actual TOU pricing test tracks approximately 4,950 W grid export
+while battery contribution varies with PV/load. SAJ configuration guide p42–43
+explicitly distinguishes pricing TOU from BMS TOU; the latter is NOT commissioned
+on this device. The owner checked the app and reported Self-consumption, TOU,
+Backup and Off-grid, with no confirmed BMS TOU option under Advanced. Never map
+Backup/Off-grid or an undocumented numeric mode to a battery-only command.
+
+Local v0.5.33 changes (deploy status/electrical results: see linked report):
+grid import/export target labels; first mode/permission readback immediately
+after ACK; only subsequent read-only checks wait two seconds; measured mode
+command ACK and overall settings-verification durations. One FC06 attempt and
+full readback remain; no five-minute reversal cooldown was present in this code.
+Multi-register schedule pacing remains. New export permission also validates
+live identity `(91,9900,0)` at 0x8F00 and main/control `(5042,2018)` at 0x8F17,
+rejecting other profiles even when caller strings claim the known model.
+188 Python tests discovered / 186 passed / 2 POSIX skips, plus frontend checks.
+
+The owner explicitly asks for improvements and faster charge/discharge, ideally
+instant, without a five-minute break. Do NOT claim instant physical response
+from a register ACK or remove firmware/BMS protections. The six-minute scheduled
+windows are adjacent, not separated by a five-minute gap. Sampled discharge
+response appeared within roughly a minute, including telemetry delay. Documented
+BMS limit words read `[300,0]` at 18:24 (30 A discharge, 0 A charge under the cited
+protocol); charge operation needs positive allowance before meaningful testing.
+See [control/response evidence](docs/TOU_BATTERY_EXPORT.md).
+
+## 2026-12-26 — v0.5.32 TOU export permission follow-up
+
+The earlier unknown `0x3660=0` was subsequently mapped using the primary SAJ
+protocol Chinese description: permission for battery export to grid in TOU.
+Added an explicit guarded control, deployed only the controller, validated HA
+configuration/services, and verified 0→1 via the actual dashboard at 17:22.
+This does not establish electrical cycling by itself. The owner reports about
+five minutes of app delay: use six-minute live test windows and wait at least
+five minutes before judging a change. See [new control evidence](docs/TOU_BATTERY_EXPORT.md).
+
+## 2026-12-26 — Full-capacity TOU verification on v0.5.31
+
+The owner explicitly requested all seven charge and seven discharge test periods
+with multiple selected weekdays. The existing HA services/command lock verified
+44 changed schedule words, both masks 127 and activation of TOU. The actual
+dashboard then saved multi-day edits at full capacity, with verified TOU
+pause/restore, and the original test day masks were restored before execution.
+All fourteen two-minute windows were observed, followed by a six-minute raw-100
+discharge and six-minute raw-50 charge control in slot 7. No day selection or
+full-capacity save/readback fault was reproduced. PV fell in every discharge
+window and rose in every following charge window, consistent with grid-power
+TOU behavior; **the battery stayed at 100% SOC and actual battery energy cycling
+was not demonstrated**. Do not call this a successful battery-cycle commissioning
+or proof of operation on other calendar weekdays.
+
+Original enabled schedules, mode 0 and fallback 1 were restored through fresh
+guarded HA actions and independently double-read; disabled words retain test
+contents, so this was not an exact raw-byte restoration of inactive slots. All
+temporary monitors ended. No new control register, protection/limit write or
+runtime deployment was introduced. Supplemental clock/status/limit reads were
+FC03 only; the meaning of raw `0x3660=0` was not independently paired with
+elekeeper and is not permission to change it.
+
+New regression coverage executes all 127 non-empty weekday masks in both
+directions and full 7+7 add/edit/remove/no-op transactions. Windows discovered
+175 tests: 173 passed, two POSIX installer cases skipped. Actual Chrome 360/1450 px
+full-capacity editor checks passed against both the working copy and the exact
+installed frontend. The installed backend matches the tested source after line
+ending normalization. See [full evidence and limitations](docs/TOU_MAX_SCHEDULE_TEST_2026-12-26.md).
+
 ## v0.5.30 — Optional standalone SAJ Energy dashboard retirement
 
 Owner requested removal of the old SAJ Energy panel (`saj-safe-monitor/monitor`) while keeping the unified SAJ TOU Control panel as the only SAJ dashboard. The separately installed monitor has grid totals and forecast state that must not be replaced by the older bundled code. The opt-in installer flag `--retire-legacy-dashboard` requires HA stopped and `SAJ_HA_STOPPED=1`. The migration backs up affected files, matches the known older monitor frontend creation function and the exact generated legacy dashboard layout, then disables only that function and removes only the legacy route record. It never removes resources or edits monitor sensors, forecast storage, Recorder, TOU layouts or inverter settings. Unknown/customized code or layout is refused. The old layout file is retained for recovery. Normal installation remains unchanged. See installation guide for offline migration and backup recovery; hardware installation must be verified by the owner.
@@ -654,3 +1252,7 @@ The root `hacs.json` makes the **controller** installable as a HACS custom Integ
 - **No changes** to the existing control write services, Modbus register mappings, permissions, confirmation dialogs or the user's current Safe Monitor installation were needed for this packaging release.
 
 **Historical appendix:** The full earlier handover is retained unabridged at [docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md](docs/DEVELOPER_HANDOFF_HISTORY_THROUGH_V040.md); it contains original 2026-11-01 experiments, paired screenshots, previous mode-control iterations, firmware discovery, dashboard cache fixes, and repeated user feedback. Its early “planning-only” language was true at the time but is no longer a current feature status.
+
+## 2026-12-27 task switch before endpoint activation
+Owner switched to Google Photos organization. The announced one-minute zero-output endpoint comparison was NOT started, prepared remotely, or armed. No inverter writes occurred in that investigation turn. New root zero_output_endpoint_trial.py and tests/test_zero_output_endpoint_trial.py are unfinished local work: the first test invocation failed because the copy command used the repository cwd with a root-relative source. Fix the paths and pass tests before considering any later activation. No test worker/watchdog is active; preserve the owner's manual configuration. Public elekeeper web assets were inspected locally without login/device API calls; the site uses server-supplied form metadata and configurable save hooks, but no S3-A apply command was established. Native Brave UI inspection timed out twice; no browser changes were made.
+

@@ -10,6 +10,7 @@ No automatic retry or rollback because a VPP/elekeeper may act concurrently.
 import asyncio
 import inspect
 import logging
+from time import monotonic
 
 from pymodbus.client import AsyncModbusTcpClient
 
@@ -93,6 +94,7 @@ async def run_supervised_tou_test(
     if not host or not 1 <= int(port) <= 65535:
         raise SupervisedWriteError("Invalid inverter TCP target")
 
+    started = monotonic()
     client = client_factory(host, port=port, timeout=5, retries=0)
     sent = False
     before = None
@@ -114,14 +116,19 @@ async def run_supervised_tou_test(
         key = "device_id" if "device_id" in inspect.signature(writer).parameters else "slave"
         # Exactly one write; never retry even when acknowledgement times out.
         sent = True
+        write_started = monotonic()
         response = await writer(address=MODE_ADDR, value=target_mode, **{key: UNIT_ID})
         if response is None or response.isError():
             raise SupervisedWriteError(
                 "Mode write not acknowledged; result uncertain. Inspect live "
                 "readback and restore using elekeeper if needed; no retry issued")
+        acknowledged = monotonic()
         # Read twice per check to detect a changing controller/app.
         for check in range(6):
-            await sleep(2)
+            # Check immediately after ACK. Only readback checks may repeat;
+            # the command is never retried and no reversal cooldown is added.
+            if check:
+                await sleep(2)
             after = await _snapshot(client)
             if (before.charge_mask != after.charge_mask or
                     before.discharge_mask != after.discharge_mask or
@@ -140,12 +147,14 @@ async def run_supervised_tou_test(
                     "schedule_masks_unchanged": True,
                     "fallback_unchanged": True,
                     "verification_checks": check + 1,
+                    "command_acknowledged_seconds": round(acknowledged - write_started, 3),
+                    "settings_verified_seconds": round(monotonic() - started, 3),
                     "message": (
                         f"Inverter reports {after.mode_text}. elekeeper may lag. "
                         "Check for external VPP/controller overrides."),
                 }
         raise SupervisedWriteError(
-            f"Mode write sent but no confirmed mode {target_mode} within 12 seconds; "
+            f"Mode write sent but no confirmed mode {target_mode} after six readback checks; "
             "check elekeeper and direct readback. Do not repeat command")
     except Exception:
         if sent:

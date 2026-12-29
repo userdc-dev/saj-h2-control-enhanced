@@ -257,6 +257,7 @@ class SajEnergyAccounting(DataUpdateCoordinator):
         self.last_home_power=None
         self.last_solar_power=None
         self.last_battery_power=None
+        self.last_monitor_read=None
         self._last_save=0.0
         self._last_revision=None
 
@@ -277,7 +278,8 @@ class SajEnergyAccounting(DataUpdateCoordinator):
         self.refresh_snapshot()
 
     def refresh_snapshot(self):
-        data=self.monitor.data or {}
+        available=bool(getattr(self.monitor,"last_update_success",False))
+        data=(self.monitor.data or {}) if available else {}
         pricing=pricing_for(self.entry)
         if not self.entry.options.get("currency"):
             pricing["currency"]=self.hass.config.currency or "AUD"
@@ -296,6 +298,8 @@ class SajEnergyAccounting(DataUpdateCoordinator):
             "pricing":pricing,
             "estimated_from_power":True,
             "grid_direction_unverified":True,
+            "monitor_available":available,
+            "monitor_read_at":self.last_monitor_read.isoformat() if self.last_monitor_read else None,
         })
 
     def on_tariff_changed(self):
@@ -432,7 +436,11 @@ class SajEnergyAccounting(DataUpdateCoordinator):
 
     def on_monitor_update(self):
         now=datetime.now(timezone.utc)
-        data=self.monitor.data or {}
+        available=bool(getattr(self.monitor,"last_update_success",False))
+        # HA keeps the previous data on a failed poll. It is not a new power
+        # sample: break interval anchors instead of accruing invented energy.
+        data=(self.monitor.data or {}) if available else {}
+        if available:self.last_monitor_read=now
         grid=data.get("grid_power")
         home=data.get("home_load_power")
         solar=data.get("total_pv_power")
@@ -467,7 +475,8 @@ class SajEnergyAccounting(DataUpdateCoordinator):
                     for key,old,current in (
                         ("home_kwh",self.last_home_power,home),
                         ("solar_kwh",self.last_solar_power,solar),
-                        ("battery_discharge_kwh",self.last_battery_power,battery)
+                        ("battery_discharge_kwh",self.last_battery_power,battery),
+                        ("battery_charge_kwh",self.last_battery_power,battery)
                     ):
                         st=_interp(old,current,
                             (part["start"]-previous).total_seconds()/full)
@@ -477,6 +486,8 @@ class SajEnergyAccounting(DataUpdateCoordinator):
                             continue
                         if key=="battery_discharge_kwh":
                             energy=split_grid_energy(st,en,part["seconds"])[0]
+                        elif key=="battery_charge_kwh":
+                            energy=split_grid_energy(-st,-en,part["seconds"])[0]
                         else:
                             energy=max(0,(max(st,0)+max(en,0))/2) * part["seconds"]/3600000
                         for row in (day,month):

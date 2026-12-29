@@ -105,7 +105,7 @@ class AccountingTests(unittest.TestCase):
         self.entry=SimpleNamespace(
             entry_id="test_inverter",
             options={"tariff_profile":self.profile,"tariff_revision":"rev1"})
-        self.monitor=SimpleNamespace(data={
+        self.monitor=SimpleNamespace(last_update_success=True,data={
             "grid_power":3600,
             "home_load_power":1000,
             "battery_power":0,
@@ -117,6 +117,56 @@ class AccountingTests(unittest.TestCase):
     def advance(self,seconds):
         Time.at=Time.at+timedelta(seconds=seconds)
         self.accounting.on_monitor_update()
+
+    def test_failed_poll_does_not_price_stale_power_or_bridge_recovery(self):
+        async def run():
+            await self.accounting.async_initialize()
+            Time.at=RealDateTime(2026,11,2,7,30,tzinfo=TZ).astimezone(timezone.utc)
+            self.accounting.on_monitor_update()
+            self.advance(30)
+            first=self.accounting.totals['today']['import_kwh']
+            first_cost=self.accounting.totals['today']['tariff']['import_cost']
+            self.monitor.last_update_success=False
+            # DataUpdateCoordinator retains its old data on a failed poll.
+            self.advance(30);self.advance(30)
+            self.assertAlmostEqual(self.accounting.totals['today']['import_kwh'],first)
+            self.assertAlmostEqual(self.accounting.totals['today']['tariff']['import_cost'],first_cost)
+            self.assertFalse(self.accounting.data['monitor_available'])
+            self.assertIsNone(self.accounting.data.get('battery_power'))
+            self.monitor.last_update_success=True
+            self.advance(30) # first good sample is a fresh anchor
+            self.assertAlmostEqual(self.accounting.totals['today']['import_kwh'],first)
+            self.advance(30)
+            self.assertAlmostEqual(self.accounting.totals['today']['import_kwh'],first+.03)
+            self.assertTrue(self.accounting.data['monitor_available'])
+            self.assertEqual(self.accounting.data['monitor_read_at'],Time.at.isoformat())
+        asyncio.run(run())
+
+    def test_outage_across_midnight_keeps_supply_fee_without_invented_usage(self):
+        async def run():
+            self.profile['daily_supply']=1.5
+            Time.at=RealDateTime(2026,11,2,23,59,50,tzinfo=TZ).astimezone(timezone.utc)
+            await self.accounting.async_initialize()
+            self.accounting.on_monitor_update()
+            self.monitor.last_update_success=False
+            self.advance(20)
+            today=self.accounting.totals['today']
+            self.assertEqual(today['import_kwh'],0)
+            self.assertEqual(today['coverage_seconds'],0)
+            self.assertAlmostEqual(today['tariff']['supply_cost'],1.5)
+            self.assertAlmostEqual(self.accounting.totals['month']['tariff']['supply_cost'],3.0)
+        asyncio.run(run())
+
+    def test_unchanged_good_read_refreshes_telemetry_but_tariff_edit_does_not(self):
+        Time.at=RealDateTime(2026,11,2,7,30,tzinfo=TZ).astimezone(timezone.utc)
+        self.accounting.on_monitor_update()
+        first=self.accounting.data['monitor_read_at']
+        self.advance(30)
+        second=self.accounting.data['monitor_read_at']
+        self.assertNotEqual(first,second)
+        Time.at+=timedelta(seconds=30)
+        self.accounting.on_tariff_changed()
+        self.assertEqual(self.accounting.data['monitor_read_at'],second)
 
     def test_price_ledger_is_not_rewritten_when_rate_changes(self):
         async def run():

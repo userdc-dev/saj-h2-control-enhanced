@@ -11,22 +11,28 @@ import logging
 from homeassistant.components.http import StaticPathConfig
 
 _LOGGER = logging.getLogger(__name__)
-CARD_URL = "/saj-h2-tou/v0531/saj-tou-dynamic-card.js"
-CARD_PATH = "/saj-h2-tou/v0531/saj-tou-dynamic-card.js"
+CARD_URL = "/saj-h2-tou/v0549/saj-tou-dynamic-card.js"
+CARD_PATH = "/saj-h2-tou/v0549/saj-tou-dynamic-card.js"
+FLOW_CARD_URL = "/saj-h2-tou/v0549/saj-live-power-flow-card.js"
+FLOW_CARD_PATH = "/saj-h2-tou/v0549/saj-live-power-flow-card.js"
 DASHBOARD_PATH = "saj-tou-control"
 
 
 async def async_register_frontend(hass):
     """Serve card via integration path; no manual /config/www copy."""
     try:
-        path = Path(__file__).parent / "frontend" / "saj-tou-dynamic-card.js"
+        frontend = Path(__file__).parent / "frontend"
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(CARD_PATH, str(path), False)]
+            [
+                StaticPathConfig(CARD_PATH, str(frontend / "saj-tou-dynamic-card.js"), False),
+                StaticPathConfig(FLOW_CARD_PATH, str(frontend / "saj-live-power-flow-card.js"), False),
+            ]
         )
         # Home Assistant loads this URL as a global JS resource. The custom
         # card itself is inert until a dashboard places it.
         from homeassistant.components.frontend import add_extra_js_url
         add_extra_js_url(hass, CARD_URL)
+        add_extra_js_url(hass, FLOW_CARD_URL)
         hass.data["saj_h2_control_enhanced_frontend_url"] = CARD_URL
         _LOGGER.info("Registered dynamic TOU card at %s", CARD_URL)
     except Exception:

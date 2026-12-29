@@ -217,6 +217,56 @@ class VppSupervisorTests(unittest.TestCase):
                 self.assertEqual(self.sup.record["status"],"idle")
         asyncio.run(run())
 
+    def test_keep_current_changed_baseline_preserves_evidence(self):
+        async def run():
+            await self.sup.begin_rehearsal(self.preview(),self.snap)
+            await self.sup.load()
+            changed=list(self.charge);changed[7]=42
+            current=(tuple(changed),self.snap[1],self.config)
+            with self.assertRaises(SupervisorError):
+                await self.sup.adopt_current_baseline(current,confirmation="KEEP CURRENT SCHEDULES - NO INVERTER WRITES",
+                    expected_baseline_hash=self.sup.record['baseline_hash'],expected_current_hash='unchecked')
+            verified=await self.sup.verify_baseline(current)
+            self.assertTrue(verified['can_adopt_baseline'])
+            args=dict(confirmation="KEEP CURRENT SCHEDULES - NO INVERTER WRITES",
+                expected_baseline_hash=verified['baseline_hash'],expected_current_hash=verified['last_readback_hash'])
+            original=copy.deepcopy(self.store.data)
+            for mutation in ({'confirmation':'yes'},{'expected_baseline_hash':'old'},
+                             {'expected_current_hash':'stale'}):
+                with self.assertRaises(SupervisorError):
+                    await self.sup.adopt_current_baseline(current,**(args|mutation))
+                self.assertEqual(self.store.data,original)
+            with self.assertRaises(SupervisorError):
+                await self.sup.adopt_current_baseline(self.snap,**args)
+            self.store.fail_next_save=True
+            with self.assertRaises(OSError):
+                await self.sup.adopt_current_baseline(current,**args)
+            self.assertEqual(self.sup.record,original)
+            result=await self.sup.adopt_current_baseline(current,**args)
+            self.assertEqual(result['status'],'idle')
+            self.assertFalse(result['write_sent'])
+            self.assertFalse(result['can_adopt_baseline'])
+            self.assertNotIn('previous_baseline',result)
+            self.assertEqual(self.store.data['previous_baseline'],original['baseline'])
+            self.assertEqual(self.store.data['baseline']['charge_words'],changed)
+            self.assertEqual(result['audit'][-1]['event'],'user_kept_verified_current_schedules')
+            self.assertEqual((await self.sup.begin_rehearsal(self.preview(),current))['status'],'rehearsal_scheduled')
+        asyncio.run(run())
+
+    def test_untrusted_journal_cannot_adopt_current_baseline(self):
+        async def run():
+            await self.sup.begin_rehearsal(self.preview(),self.snap)
+            self.store.data['write_sent']=True
+            evidence=copy.deepcopy(self.store.data)
+            await self.sup.load()
+            self.assertFalse(self.sup.status()['can_adopt_baseline'])
+            with self.assertRaisesRegex(SupervisorError,'Untrusted'):
+                await self.sup.adopt_current_baseline(self.snap,
+                    confirmation="KEEP CURRENT SCHEDULES - NO INVERTER WRITES",
+                    expected_baseline_hash='abc',expected_current_hash='def')
+            self.assertEqual(self.store.data,evidence)
+        asyncio.run(run())
+
     def test_no_dispatch_and_restoration_writes_in_module(self):
         self.assertNotIn("write_register",source)
         self.assertNotIn("write_coils",source)

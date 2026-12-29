@@ -188,6 +188,60 @@ const find=(root,className)=>[root,...root.walk()]
 const findAll=(root,tag)=>[root,...root.walk()].filter(n=>n.tagName===tag);
 
 async function main(){
+  // Draft persistence and recovery must never apply settings or rebase silently.
+  const stored=new Map();
+  globals.window.sessionStorage={getItem:key=>stored.get(key)||null,
+    setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
+  const editor=()=>{
+    const result=new Current();result._page="control";
+    result._hass={user:{id:"recovery-user"},states:{},config:{time_zone:"Australia/Adelaide"},
+      callWS:()=>{throw Error("Draft recovery must not invoke a service");}};
+    return result;
+  };
+  const group={id:"recovery-device",entities:{
+    charge_schedules:{state:"0",attributes:{schedules:[]}},
+    discharge_schedules:{state:"0",attributes:{schedules:[]}},
+    sync_status:{state:"Verified",attributes:{vpp_action:{status:"idle"}}}
+  }};
+  const first=editor(),draft=first._draftFor(group);
+  draft.changed=true;draft.charge.push({slotNumber:1,start:"23:55",end:"00:10",percent:50,days:["Mon"]});
+  first._storeDraft(group.id,draft);
+  const restoredEditor=editor(),restored=restoredEditor._draftFor(group);
+  assert.equal(restored.changed,true);assert.equal(restored.recovered,true);
+  assert.equal(restored.charge[0].start,"23:55");
+  assert.match(restoredEditor.scheduleSection(group,"charge",restored).textContent,/Split overnight/);
+  const anotherUser=editor();anotherUser._hass.user.id="different-user";
+  assert.equal(anotherUser._draftFor(group).changed,false,"drafts must be scoped to the signed-in HA user");
+  assert.equal(editor()._draftFor({...group,id:"another-device"}).changed,false);
+  group.entities.sync_status.attributes.vpp_action={status:"running"};
+  const deferredEditor=editor();assert.equal(deferredEditor._draftFor(group).changed,false);
+  group.entities.sync_status.attributes.vpp_action={status:"completed"};
+  assert.equal(deferredEditor._draftFor(group).recovered,true,"recovery waits until temporary settings are released");
+  group.entities.charge_schedules.attributes.schedules=[{slot:2,start:"09:00",end:"09:30",weekday_mask_raw:2,power_percent_raw:50}];
+  assert.equal(restoredEditor._draftConflicts(group,restored),true);
+  assert.equal(restored.baselineCharge.length,0,"foreign changes must not silently replace the expected baseline");
+  restored.charge[0].start="08:00";restored.charge[0].end="08:30";
+  restored.discharge=[{slotNumber:1,start:"08:10",end:"08:40",percent:50,days:["Mon"]}];
+  assert.match(restoredEditor.scheduleSection(group,"charge",restored).textContent,/Overlaps discharging schedule 1/);
+  await restoredEditor._saveSchedules(group);
+  assert.match(restoredEditor._scheduleWriteFeedback,/Fix the schedule warnings/);
+  restored.discharge=[];restored.charge[0].days=[];
+  assert.match(restoredEditor.scheduleSection(group,"charge",restored).textContent,/Choose at least one weekday/);
+  const key=first._draftStorageKey(group.id);
+  stored.set(key,"{invalid JSON");assert.equal(editor()._draftFor(group).changed,false);
+  assert.equal(stored.has(key),false);
+  globals.window.sessionStorage.setItem=()=>{throw Error("Storage blocked");};
+  first._storeDraft(group.id,draft);assert.equal(first._draftStorageError,true);assert.equal(draft.changed,true);
+  const clockState={status:"scheduled",start_local:"2026-12-26T14:00:00Z",end_local:"2026-12-26T14:05:00Z",
+    active_utc:"2026-12-26T14:00:20Z",cleanup_utc:"2026-12-26T14:05:20Z"};
+  assert.match(first._countdownText(clockState,Date.parse("2026-12-26T14:00:00Z")),/Starts in 20 sec/);
+  assert.match(first._countdownText(clockState,Date.parse("2026-12-26T14:05:00Z")),/Window ends in 20 sec/);
+  assert.match(first._countdownText(clockState,Date.parse("2026-12-26T14:05:21Z")),/Waiting for restoration confirmation/);
+  assert.match(first._countdownText({...clockState,status:"review"}),/Check needed/);
+  assert.match(first._lastAction({...clockState,status:"completed",direction:"discharge",exact_restoration:true}).textContent,/fully restored and verified/);
+  assert.match(first._lastAction({...clockState,status:"stopped_with_changes",direction:"discharge",external_changes_preserved:true}).textContent,/not a full restore/);
+  delete globals.window.sessionStorage;
+  console.log("Control reliability: scoped draft recovery, foreign changes, no service calls, inline warnings and honest countdown/results OK");
   const guide=card._energySetupGuide();
   assert.equal(guide.tagName,"details");
   assert.equal(guide.open,false,"sensor guide must start collapsed");
@@ -289,6 +343,8 @@ async function main(){
   // Regression: exported power is negative on the purple graph even if
   // Recorder has NO matching event from the zero-valued import sensor.
   // Hover must display that exact export sample, not "no nearby reading".
+  // The owner now opts into grid power; explicitly select it for these probes.
+  card._historyVisible.grid=true;
   const hoverTarget=Math.round((Date.now()-65000)/30000)*30000;
   const makeSample=(w,t=hoverTarget)=>({t,y:w});
   const probeGrid=(imports,exports,offsetMs=0)=>{
@@ -544,50 +600,112 @@ async function main(){
       sync_status:{state:"Verified",attributes:{}}
     }
   };
+  device.entities.sync_status.attributes.vpp_action={status:"idle"};
+  const powerSource=states['sensor.owner_cost_estimate'];
+  powerSource.attributes.saj_tou_entry_id=device.id;
+  powerSource.attributes.live_battery={available:true,read_at:new Date().toISOString(),power_w:-3200,soc_percent:63};
+  assert.match(card._vppLivePower(device).textContent,/3.20 kW charging.*63%/);
+  for(const age of [91,-6]){
+    powerSource.attributes.live_battery.read_at=new Date(Date.now()-age*1000).toISOString();
+    assert.match(card._vppLivePower(device).textContent,/unavailable/,'stale or future battery values must not appear live');
+  }
+  powerSource.attributes.live_battery.read_at=new Date().toISOString();
+  powerSource.attributes.live_battery.available=false;
+  assert.match(card._vppLivePower(device).textContent,/unavailable/);
+  powerSource.attributes.live_battery.available=true;
   const vpp=card._vppQuickActions(device);
-  assert.ok(vpp.textContent.includes("VPP quick actions"));
-  assert.ok(vpp.textContent.includes("Preview max charge"));
-  assert.ok(vpp.textContent.includes("Preview max discharge"));
-  assert.ok(vpp.textContent.includes("Return to Self-consumption"));
-  assert.ok(vpp.textContent.includes("read-only previews"));
-  const buttons=findAll(vpp,"button");
-  assert.equal(buttons.length,4,
-    "two previews, existing live mode action and separate no-write supervisor status");
-  assert.ok(find(vpp,"vppSupervisor"),"watchdog is in a collapsible safety section");
-  assert.ok(vpp.textContent.includes("No battery charge/discharge"),
-    "dry-run interface must not imply any physical command");
-  assert.ok(buttons[0].listeners.click&&buttons[1].listeners.click);
-  const ws=[];
+  assert.equal(findAll(vpp,'input').find(n=>n.getAttribute('aria-label')==='Start in number').value,'0','fresh page must default to zero');
+  assert.equal(findAll(vpp,'select').find(n=>n.getAttribute('aria-label')==='Start in unit').value,'now','fresh page must default to Now');
+  assert.ok(vpp.textContent.includes("Quick actions"));
+  assert.ok(vpp.textContent.includes("Max charge")&&vpp.textContent.includes("Max discharge"));
+  assert.ok(vpp.textContent.includes("Start in")&&vpp.textContent.includes("Run for"));
+  assert.equal(findAll(vpp,'input').filter(n=>n.className.includes('vppNumber')).length,2,'each duration needs a number before its unit');
+  card._vppTiming.duration={value:2,unit:'hours'};
+  assert.equal(card._vppTimingMinutes('duration'),120);
+  card._vppTiming.duration={value:1.5,unit:'hours'};
+  assert.ok(Number.isNaN(card._vppTimingMinutes('duration')),'require integer values');
+  card._vppTiming.duration={value:5,unit:'minutes'};
+  card._vppTiming.delay={value:99999,unit:'now'};
+  assert.equal(card._vppTimingMinutes('delay'),0,'Now must ignore any filled number');
+  const nowPanel=card._vppQuickActions(device);
+  assert.equal(findAll(nowPanel,'input').find(n=>n.getAttribute('aria-label')==='Start in number').disabled,true);
+  assert.deepEqual(Array.from(findAll(nowPanel,'select').find(n=>n.getAttribute('aria-label')==='Start in unit').children).map(n=>n.value),['now','minutes','hours']);
+  assert.deepEqual(Array.from(findAll(nowPanel,'select').find(n=>n.getAttribute('aria-label')==='Run for unit').children).map(n=>n.value),['minutes','hours']);
+  card._vppTiming.delay={value:5,unit:'minutes'};
+  assert.ok(!/preflight|dry.run|Check status|Safety supervisor/i.test(vpp.textContent));
+  const liveVppCalls=[];
+  card._hass.callWS=async payload=>{liveVppCalls.push(payload);return {response:{status:
+    payload.service==='start_vpp_action'?'scheduled':'stopped',message:'Confirmed'}};};
+  const oldVppConfirm=globals.window.confirm;
+  globals.window.confirm=()=>false;
+  await card._runVppAction(device,'discharge');
+  assert.equal(liveVppCalls.length,0,'cancel must send no battery command');
+  globals.window.confirm=()=>true;
+  card._vppDuration=5;card._vppStartDelay=0;
+  await card._runVppAction(device,'discharge');
+  assert.equal(liveVppCalls[0].service,'start_vpp_action');
+  assert.equal(liveVppCalls[0].service_data.delay_minutes,0,'Now must send zero delay');
+  assert.equal(liveVppCalls[0].service_data.duration_minutes,5);
+  device.entities.sync_status.attributes.vpp_action={status:'scheduled',direction:'discharge',slot:2};
+  const armed=card._vppQuickActions(device);
+  assert.ok(findAll(armed,'button').filter(b=>b.textContent!=='Stop & restore').every(b=>b.disabled));
+  assert.equal(findAll(armed,'button').find(b=>b.textContent==='Stop & restore').disabled,false);
+  await card._runVppAction(device,'charge');
+  assert.equal(liveVppCalls.length,1,'second action must be blocked');
+  await card._runVppAction(device,'stop');
+  assert.equal(liveVppCalls[1].service,'stop_vpp_action');
+  device.entities.sync_status.attributes.vpp_action={status:'idle'};
+  globals.window.confirm=oldVppConfirm;
+  const savedConfirm=globals.window.confirm;
+  let modeConfirmations=0,liveMode=1,scanFail=false,writeFail=false;
+  const modeCalls=[];
+  globals.window.confirm=()=>{modeConfirmations++;return false;};
   card._hass.callWS=async payload=>{
-    ws.push(payload);
-    return {response:{
-      status:"VPP_PREFLIGHT_ONLY",write_sent:false,
-      live_activation_supported:false,can_start:false,
-      preflight_passed:false,direction:"charge",
-      duration_minutes:10,blockers:["Weekly recurrence requires a watchdog"],
-      warnings:[],planned_start_local:"2026-11-02T17:35:00+10:30",
-      planned_end_local:"2026-11-02T17:45:00+10:30",
-      proposed_slot:1,requested_power_percent_raw:100,
-      existing_mode:"Time-of-use",
-      battery_soc_percent:92.5,
-      battery_soc_source:"fresh inverter 0x406F (double-read)"
-    }};
+    modeCalls.push(payload.service);
+    if(payload.service==='preview_mode_change'){
+      if(scanFail)throw Error('inverter offline');
+      const target=payload.service_data.target_mode==='time_of_use'?1:0;
+      return {response:{status:'DRY_RUN_ONLY',write_sent:false,
+        inverter_mode_raw:liveMode,requested_mode_raw:target,change_needed:liveMode!==target,
+        fallback_raw:1,charge_enable_mask:0,discharge_enable_mask:0}};
+    }
+    if(writeFail)throw Error('device changed during confirmation');
+    liveMode=payload.service==='supervised_tou_pilot'?1:0;
+    return {response:{status:'VERIFIED_BY_MODBUS',write_sent:true,
+      after_mode_raw:liveMode,settings_verified_seconds:2.6}};
   };
-  await buttons[0].listeners.click();
-  assert.equal(ws.length,1);
-  assert.equal(ws[0].service,"preview_vpp_dispatch");
-  assert.equal(ws[0].service_data.direction,"charge");
-  assert.equal(ws[0].service_data.duration_minutes,10);
-  assert.ok(card._vppPreviewText.includes("No inverter writes sent"));
-  assert.ok(card._vppQuickActions(device).textContent.includes(
-    "Battery SOC: 92.50% · fresh double-read from inverter"),
-    "preflight must show directly verified SOC without cluttering main controls");
-  assert.ok(!ws.some(r=>r.service==="apply_schedules"||
-    r.service==="supervised_tou_pilot"),
-    "preview buttons must never send inverter writes");
-  const safeModeButton=buttons[2];
-  assert.equal(safeModeButton.disabled,false,
-    "self-consumption mode button uses verified state and remains available");
+  for(const age of [-1,-6,179,181,3600]){
+    device.entities.operating_mode.attributes.last_verified_read=new Date(Date.now()-age*1000).toISOString();
+    const before=modeConfirmations;
+    await card._requestMode(device,0,'supervised_self_consumption_pilot');
+    assert.equal(modeConfirmations-before,1,'every click must check live data regardless of stale browser readings');
+  }
+  assert.ok(modeCalls.every(service=>service==='preview_mode_change'),'cancellation must send no mode writes');
+  globals.window.confirm=()=>true;
+  await card._requestMode(device,0,'supervised_self_consumption_pilot');
+  assert.equal(modeCalls.at(-1),'supervised_self_consumption_pilot');
+  assert.match(card._modeFeedback,/2.6 s/);
+  const beforeNoop=modeCalls.length;
+  await card._requestMode(device,0,'supervised_self_consumption_pilot');
+  assert.equal(modeCalls.length,beforeNoop+1,'already current mode must only read');
+  assert.match(card._modeFeedback,/Already.*verified live/);
+  scanFail=true;
+  await card._requestMode(device,1,'supervised_tou_pilot');
+  assert.equal(modeCalls.at(-1),'preview_mode_change');
+  assert.match(card._modeFeedback,/No mode command sent/);
+  scanFail=false;writeFail=true;
+  const beforeFailure=modeCalls.length;
+  await card._requestMode(device,1,'supervised_tou_pilot');
+  assert.equal(modeCalls.length,beforeFailure+2,'uncertain write must never retry');
+  assert.match(card._modeFeedback,/may already have been sent/);
+  card._drafts.set(device.id,{changed:true});
+  const beforeDraft=modeCalls.length;
+  await card._requestMode(device,1,'supervised_tou_pilot');
+  assert.equal(modeCalls.length,beforeDraft,'unsaved draft must be preserved');
+  card._drafts.delete(device.id);
+  console.log('Mode controls: automatic live scan, cancellation, no-op, offline, uncertain write and draft guards OK');
+  globals.window.confirm=savedConfirm;
+  device.entities.operating_mode.attributes.last_verified_read=new Date().toISOString();
   const reports=[];
   card._hass.callWS=async payload=>{
     reports.push(payload);
@@ -651,6 +769,53 @@ async function main(){
         ...source.attributes,saj_tou_role:role,saj_tou_entry_id:device.id
       }};
   }
+  // Battery export is a separate explicit setting, never silently enabled by
+  // rendering, mode switching or schedule saving. Exercise the actual handler.
+  const outside=states['sensor.saj_tou_test_outside_schedule'];
+  outside.attributes.raw_tou_battery_export_code=0;
+  outside.attributes.last_verified_read=new Date().toISOString();
+  const exportCard=new Current(),exportCalls=[];
+  exportCard._page='control';
+  exportCard._hass={states,config:{time_zone:'Australia/Adelaide'},callWS:async request=>{
+    exportCalls.push(request);
+    return {response:{status:'TOU_EXPORT_VERIFIED_BY_MODBUS',write_sent:true,
+      after_permission_raw:request.service_data.target,mode_unchanged:true,
+      fallback_unchanged:true,charge_and_discharge_unchanged:true}};
+  }};
+  exportCard.render();
+  assert.ok(find(exportCard.shadowRoot,'touExportControl').textContent.includes('Blocked'));
+  assert.equal(exportCalls.length,0,'rendering must never enable exports');
+  const originalConfirm=globals.window.confirm;
+  let exportConfirmations=0;
+  globals.window.confirm=()=>{exportConfirmations++;return false;};
+  await find(exportCard.shadowRoot,'touExportButton').listeners.click();
+  assert.equal(exportCalls.length,0,'cancelled export permission must not call a service');
+  globals.window.confirm=()=>{exportConfirmations++;return true;};
+  await find(exportCard.shadowRoot,'touExportButton').listeners.click();
+  assert.equal(exportConfirmations,2,'each action has exactly one confirmation');
+  assert.equal(exportCalls.length,1);
+  assert.equal(exportCalls[0].service,'supervised_tou_battery_export');
+  assert.equal(exportCalls[0].service_data.target,1);
+  assert.equal(exportCalls[0].service_data.expected_permission,0);
+  assert.equal(exportCalls[0].service_data.confirmation,'I ALLOW BATTERY EXPORT DURING TOU');
+  assert.equal(exportCalls[0].service_data.expected_charge.length,0);
+  assert.ok(find(exportCard.shadowRoot,'touExportControl').textContent.includes('Blocked'),
+    'do not optimistically change the published permission');
+  outside.attributes.raw_tou_battery_export_code=1;
+  exportCard.hass=exportCard._hass;
+  assert.equal(find(exportCard.shadowRoot,'touExportButton').textContent,'Block battery export');
+  exportCard._drafts.get(device.id).changed=true;exportCard.render();
+  assert.equal(find(exportCard.shadowRoot,'touExportButton').disabled,true);
+  await exportCard._changeTOUExport(device,0);
+  assert.equal(exportCalls.length,1,'unsaved schedule edits block the permission write');
+  exportCard._drafts.get(device.id).changed=false;
+  outside.attributes.last_verified_read=new Date(Date.now()-600000).toISOString();
+  await exportCard._changeTOUExport(device,0);
+  assert.equal(exportCalls.length,1,'stale permission readback must block writes');
+  outside.attributes.last_verified_read=new Date().toISOString();
+  outside.attributes.raw_tou_battery_export_code=0;
+  globals.window.confirm=originalConfirm;
+  console.log('TOU export: explicit confirmation, exact payload, authoritative readback, stale/draft guards OK');
   card._page="energy";
   card._historyData={solar:[],home:[],battery:[],gridImport:[],gridExport:[]};
   card.render();
@@ -680,7 +845,7 @@ async function main(){
   assert.equal(find(card.shadowRoot,"vppQuickActions"),undefined);
   assert.ok(!card.shadowRoot.textContent.includes("Save schedule changes to inverter"),
     "Energy must not render any schedule write controls");
-  const beforeNavServiceCount=ws.length;
+  const beforeNavServiceCount=liveVppCalls.length;
   navigate("Control");
   assert.equal(card._page,"control");
   assert.ok(find(card.shadowRoot,"vppQuickActions"));
@@ -709,6 +874,11 @@ async function main(){
   card.hass=card._hass;
   assert.equal(card.shadowRoot.children[1],liveControlTree,
     "new live energy readings cannot redraw focused Control editors");
+  powerSource.attributes.live_battery={available:true,read_at:new Date().toISOString(),power_w:1500,soc_percent:62};
+  powerSource.last_updated=new Date(Date.now()+100).toISOString();
+  card.hass=card._hass;
+  assert.equal(card.shadowRoot.children[1],liveControlTree,'live battery update must only replace its own readout');
+  assert.match(find(card.shadowRoot,'vppLivePower').textContent,/1.50 kW discharging.*62%/);
   assert.equal(card._drafts.get(device.id).changed,true);
   navigate("Costs & savings");
   assert.ok(find(card.shadowRoot,"costEditorShell"));
@@ -719,7 +889,7 @@ async function main(){
   assert.equal(find(card.shadowRoot,"controlPanel"),undefined);
   navigate("Energy");
   assert.ok(find(card.shadowRoot,"energyOverview"));
-  assert.equal(ws.length,beforeNavServiceCount,
+  assert.equal(liveVppCalls.length,beforeNavServiceCount,
     "switching tabs and receiving telemetry must never send a service call");
   // Reset test state for existing detailed costs/forecast checks.
   savedDraft.changed=false;
@@ -755,6 +925,24 @@ async function main(){
     "hourly forecast list should be collapsed by default");
   assert.equal(find(forecast,"forecastSettingsShell").open,false,
     "configured system settings should be collapsed");
+  // A cold-start weather outage must not turn saved learning into fake zeros.
+  const previousForecast=states[forecastId];
+  states[forecastId]={...previousForecast,state:'unavailable',attributes:{
+    saj_tou_role:'editable_forecast',settings:previousForecast.attributes.settings,
+    weather_available:false,forecast_data_available:false,
+    learning:{clear_sky_hours:51,historical:{approved:true,status:'Validated calibration applied'},
+      issued_forecast_accuracy:{days_scored:35,mae_kwh:8.97}}
+  }};
+  const offlineForecast=card._forecastPage();
+  assert.match(find(offlineForecast,'forecastLearning').textContent,/51 h/);
+  assert.match(find(offlineForecast,'forecastLearning').textContent,/Validated/);
+  assert.match(find(offlineForecast,'forecastLearning').textContent,/35 saved predictions scored/);
+  assert.match(offlineForecast.textContent,/Weather forecast unavailable/);
+  delete states[forecastId].attributes.learning;
+  const unknownLearning=find(card._forecastPage(),'forecastLearning').textContent;
+  assert.ok(!unknownLearning.includes('0 h')&&!unknownLearning.includes('0 saved predictions scored'),
+    'missing learning metadata must be unavailable, never a fabricated reset to zero');
+  states[forecastId]=previousForecast;
   // GitHub's Ubuntu runner includes Chrome. Keep Node-only development usable.
   const chrome=process.env.CHROME_BIN||"/usr/bin/google-chrome";
   if(fs.existsSync(chrome)){

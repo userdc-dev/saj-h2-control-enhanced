@@ -7,7 +7,7 @@
 // Browser custom elements are first-registration-wins. A legacy resource can
 // load before the integration's current URL, so the generated dashboard uses
 // a build-specific name. Keep manual cards working under the original alias.
-const CARD_VERSION = "0.5.31";
+const CARD_VERSION = "0.5.49";
 const TAG = "saj-h2-control-v"+CARD_VERSION.replaceAll(".","");
 const LEGACY_TAG = "saj-tou-dynamic-card";
 if (customElements.get(TAG)) return;
@@ -466,6 +466,44 @@ const CSS = [
 
 
 
+  ".controlColumns{grid-template-columns:repeat(3,minmax(0,1fr))}",
+  ".controlCell .touExportButton{width:100%;min-height:40px}",
+  ".vppQuickActions{padding:18px;border-radius:16px}.vppQuickHead{justify-content:space-between}",
+  ".vppBadge{font-size:11px;border:1px solid var(--divider-color,#535c65);border-radius:20px;padding:5px 9px;color:var(--secondary-text-color,#b9c2ca)}",
+  ".vppChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}",
+  ".vppChoice{min-width:0;padding:13px;border:1px solid var(--divider-color,#454d54);border-radius:12px;background:rgba(128,128,128,.035)}",
+  ".vppChoice button{width:100%;min-height:42px;margin:0;font-weight:650}.vppChoice small{display:block;margin-top:8px;font-size:11px;line-height:1.45;color:var(--secondary-text-color,#adb7bf)}",
+  ".vppChoice.live{border-color:var(--control-accent,#16a9b9)}.vppResult{border-left:3px solid var(--control-accent,#16a9b9);padding:8px 11px;background:rgba(22,169,185,.06);border-radius:0 8px 8px 0}",
+  ".vppQuickRow label{font-size:12px;display:flex;gap:10px;align-items:center}.vppChecks summary{padding:8px 0;cursor:pointer}",
+  ".vppTiming{display:grid!important;gap:6px!important}.vppTimingInputs{display:flex;gap:5px}.vppNumber{width:75px!important;min-width:55px!important}.vppTimingInputs select{min-width:95px}.vppTimingInputs input,.vppTimingInputs select{box-sizing:border-box;min-height:36px}",
+  ".scheduleGrid .scheduleSlot{border:1px solid var(--divider-color,#464e55);border-radius:11px;padding:0;margin:9px 0;background:rgba(128,128,128,.025);overflow:hidden}",
+  ".slotSummary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;cursor:pointer;list-style:none}.slotSummary::-webkit-details-marker{display:none}",
+  ".slotSummary strong{display:block;font-size:13px;font-variant-numeric:tabular-nums}.slotSummary small{display:block;margin-top:5px;font-size:11px;line-height:1.5;color:var(--secondary-text-color,#b4bdc4)}",
+  ".slotChevron{font-size:19px;color:var(--control-accent,#16a9b9)}.scheduleSlot[open]>.slotSummary{border-bottom:1px solid var(--divider-color,#454d54)}.scheduleSlot[open]>.slotSummary .slotChevron{transform:rotate(180deg)}",
+  ".scheduleSlot>*:not(summary){margin-left:12px;margin-right:12px}.scheduleSlot>header{padding-top:10px}.scheduleSlot>.days{padding-bottom:10px}",
+  ".slotSummary:focus-visible{outline:2px solid var(--control-accent,#16a9b9);outline-offset:-3px}.scheduleActions{position:sticky;bottom:8px;z-index:2;padding:10px;border:1px solid var(--divider-color,#47515b);border-radius:12px;background:var(--ha-card-background,var(--card-background-color,#202528));box-shadow:0 6px 22px rgba(0,0,0,.13)}",
+  "@media(max-width:1000px){.controlColumns{grid-template-columns:1fr}.controlCell+.controlCell{border-left:0;border-top:1px solid var(--divider-color,#454d54)}}",
+  "@media(max-width:600px){.vppChoices{grid-template-columns:1fr}.vppChoice{padding:11px}.vppQuickActions{padding:13px}.vppQuickHead{gap:8px}.slotSummary{padding:11px}.scheduleActions{bottom:4px}}",
+  ".readbackLeft{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.readbackLeft .controlSummary{width:auto;justify-content:flex-start;gap:8px}.readbackLeft .summaryState{padding:6px 10px;font-size:12px;white-space:nowrap}",
+  ".controlHub{border:1px solid var(--divider-color,#454b51);border-radius:16px;padding:16px;margin:10px 0 18px;background:rgba(128,128,128,.015)}",
+  ".controlHub .vppQuickActions{display:grid;grid-template-columns:minmax(140px,1.1fr) minmax(180px,1.35fr) minmax(180px,1.1fr) minmax(180px,1.65fr);gap:9px 14px;border:0;border-radius:0;padding:0;margin:0;background:none}",
+  ".controlHub .vppQuickHead{grid-column:1;grid-row:1;align-self:center;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}.controlHub .vppQuickHead h3{margin:0;font-size:20px;line-height:1.2}",
+  ".controlHub .vppQuickRow{display:contents}.controlHub .vppTiming{margin:0;min-width:0;font-weight:600}.controlHub .vppTimingInputs{display:flex;gap:8px;min-width:0}.controlHub .vppNumber{width:72px!important;min-width:55px!important}.controlHub .vppTimingInputs select{min-width:90px;flex:1}.controlHub .vppTimingInputs input,.controlHub .vppTimingInputs select{min-height:38px;padding:7px 10px;font-size:13px}",
+  ".controlHub .vppChoices{grid-column:1/4;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}.controlHub .vppActionButton,.controlHub .vppStopButton{min-height:38px;font-size:13px;font-weight:600;margin:0;padding:8px 12px}.controlHub .vppStopButton{grid-column:4;grid-row:1;align-self:end;width:100%}",
+  ".controlHub .vppLivePower{grid-column:4;grid-row:2;align-self:center;margin:0;font-size:12px;line-height:1.4;text-align:center}.controlHub .vppQuickActions>p:not(.vppLivePower){grid-column:1/-1;margin:2px 0;font-size:12px;line-height:1.45}.controlHub .vppResult{padding:5px 9px}",
+  ".controlHub .controlPanel{border:0;border-top:1px solid var(--divider-color,#42464b);border-radius:0;padding:14px 0 0;margin:14px 0 0;background:none}.controlHub .controlColumns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0}.controlHub .controlCell{padding:0 18px;min-width:0}.controlHub .controlCell:first-child{padding-left:0}.controlHub .controlCell:last-child{padding-right:0}.controlHub .controlCell+.controlCell{border-top:0;border-left:1px solid var(--divider-color,#42464b)}",
+  ".controlHub .controlSubhead{margin:0 0 10px;min-height:20px;gap:10px;justify-content:flex-start}.controlHub h4{margin:0;font-size:13px}.controlHub .liveModeButtons{margin:0;gap:9px;flex-wrap:nowrap}.controlHub .liveModeButtons button{min-width:0;min-height:42px;padding:9px 8px;font-size:12px}.controlHub .fallbackTrigger,.controlHub .touExportButton{min-height:42px;font-size:12px}.controlHub .fallbackMenu{max-width:none}.controlHub .controlHint{font-size:11px;margin:7px 0 0}",
+  ".controlHelp{margin:10px 0 0;color:var(--secondary-text-color,#aaa);font-size:11px}.controlHelp summary{cursor:pointer;width:max-content;max-width:100%}.controlHelp p{max-width:1000px;line-height:1.5;margin:8px 0}.scheduleGrid{align-items:start}.scheduleFootnote{margin-bottom:3px}",
+  "@media(max-width:1000px){.controlHub .vppQuickActions{grid-template-columns:minmax(130px,.8fr) minmax(170px,1fr) minmax(170px,1fr)}.controlHub .vppChoices{grid-column:1/3;grid-row:2}.controlHub .vppStopButton{grid-column:3;grid-row:2}.controlHub .vppLivePower{grid-column:1/-1;grid-row:3;text-align:left}.controlHub .controlColumns{grid-template-columns:repeat(3,minmax(0,1fr))}.controlHub .controlCell{padding:0 10px}}",
+  "@media(max-width:700px){.controlHub{padding:12px;border-radius:13px}.controlHub .vppQuickActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.controlHub .vppQuickHead{grid-column:1/-1;grid-row:1}.controlHub .vppQuickHead h3{font-size:17px}.controlHub .vppTiming{grid-row:2}.controlHub .vppChoices{grid-column:1/-1;grid-row:3}.controlHub .vppStopButton{grid-column:1/-1;grid-row:4}.controlHub .vppLivePower{grid-column:1/-1;grid-row:5}.controlHub .vppNumber{width:58px!important;min-width:40px!important}.controlHub .vppTimingInputs{gap:5px}.controlHub .vppTimingInputs select{min-width:70px;font-size:12px}.controlHub .controlColumns{grid-template-columns:1fr}.controlHub .controlCell{padding:11px 0}.controlHub .controlCell:first-child{padding-top:0}.controlHub .controlCell:last-child{padding-bottom:0}.controlHub .controlCell+.controlCell{border-left:0;border-top:1px solid var(--divider-color,#42464b)}.controlHub .controlSubhead{margin-bottom:7px}.controlHub .liveModeButtons button{font-size:12px}.readbackLeft{gap:8px}.readbackLeft .summaryState{padding:5px 7px;font-size:10px}}",
+  ".scheduleGrid .slotSummary{padding:11px 13px;min-height:22px;gap:10px}.slotSummaryText{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 13px;min-width:0}.slotSummaryText strong{line-height:1.5}.slotSummaryText small{margin:0;line-height:1.5}.slotChevron{flex:none}",
+  ".scheduleGrid .slotBody{margin:0;padding:11px 13px 12px;display:grid;gap:10px}.slotBody>.inputs{gap:10px}.slotBody>.inputs>label{display:grid;gap:4px;font-size:12px}.slotBody .time24{min-height:38px;padding:8px 10px;font-size:13px}",
+  ".slotBody .powerControl{margin:0;gap:9px}.slotBody .powerHead{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}.slotBody .powerSettings{display:flex;align-items:center;gap:8px 15px;flex-wrap:wrap;min-width:0}.slotBody .powerExact{gap:7px;white-space:nowrap}.slotBody .powerPercentInput{width:74px;min-height:34px;padding:6px 9px}.slotBody .powerValues{margin-left:auto;gap:6px;align-items:baseline;font-size:13px}.slotBody .powerValues>.muted{font-size:11px}.slotBody .powerControl input[type=range]{margin:0;min-width:0;min-height:22px}",
+  ".slotBody .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(63px,1fr));gap:6px;margin:0;padding:0}.slotBody .day{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:35px;box-sizing:border-box;padding:6px 4px;font-size:12px;border-radius:8px;cursor:pointer}.slotBody .day input{margin:0;padding:0;width:14px;height:14px;min-width:0;accent-color:var(--control-accent,#16a9b9)}.slotBody .day:has(input:checked){border-color:var(--control-accent,#16a9b9);background:rgba(22,169,185,.07)}.slotBody .day:focus-within{outline:2px solid var(--control-accent,#16a9b9);outline-offset:1px}",
+  ".slotActions{display:flex;justify-content:flex-end;margin:0}.slotActions .removeSchedule{font-size:12px;min-height:34px;padding:7px 10px;background:transparent}.slotBody .saved{font-size:11px;margin:0}.slotNote{margin:0;line-height:1.5}.scheduleGrid .pane{align-self:start}",
+  "@media(max-width:520px){.scheduleGrid .slotBody{padding:10px;gap:9px}.scheduleGrid .slotSummary{padding:10px}.slotBody .powerSettings{gap:7px 10px}.slotBody .powerSettings>.muted{font-size:11px}.slotBody .powerPercentInput{width:62px}.slotBody .powerValues{font-size:12px}.slotBody .days{gap:5px;grid-template-columns:repeat(auto-fit,minmax(60px,1fr))}.slotBody .day{font-size:12px;min-height:35px}}",
+  ".slotWarnings{color:var(--warning-color,#e1b663);font-size:12px;line-height:1.5;border-left:2px solid currentColor;padding:0 8px}.slotWarnings p{margin:2px 0}.scheduleGrid .scheduleSlot.hasIssue{border-color:var(--warning-color,#aa8749)}.draftRecovery{margin:5px 0 8px}.draftConflict{margin:6px 0 9px}",
+  ".lastAction{grid-column:1/-1;margin-top:3px;color:var(--secondary-text-color,#aaa);font-size:11px}.lastAction summary{cursor:pointer;line-height:1.5}.lastAction p{margin:6px 0;line-height:1.5}.controlHub .lastAction .warn{font-size:11px}.vppCountdown{font-variant-numeric:tabular-nums}",
 ].join("");
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -475,6 +513,10 @@ const el = (tag, cls, text) => {
 };
 const add = (parent, ...children) => {children.forEach(c => parent.append(c)); return parent;};
 const isValid = state => state && !["unknown","unavailable"].includes(state.state);
+// HA and the browser can differ by a fraction of a second. A slightly future
+// timestamp must not disable a freshly verified control until the next poll.
+// Larger clock errors and readings older than three minutes still fail closed.
+const isFreshReadbackAge = age => Number.isFinite(age) && age>=-5 && age<=180;
 const roles = ["operating_mode","outside_schedule","charge_count","discharge_count","charge_schedules","discharge_schedules","sync_status"];
 const suffixes = {
   operating_mode:"_operating_mode",
@@ -537,6 +579,36 @@ function cloneDraft(group) {
     })),
     changed:false
   };
+}
+function draftBaseline(draft){
+  const rows=name=>(draft[name]||[]).map(r=>({slot:r.slot,start:r.start,end:r.end,
+    day_mask:r.day_mask,percent:r.percent})).sort((a,b)=>a.slot-b.slot);
+  return JSON.stringify([rows("baselineCharge"),rows("baselineDischarge")]);
+}
+function scheduleIssues(draft){
+  const issues=new Map(),rows=[];
+  const note=(key,text)=>issues.set(key,[...(issues.get(key)||[]),text]);
+  for(const direction of ["charge","discharge"]){
+    for(const row of draft[direction]){
+      const key=direction+":"+row.slotNumber;
+      if(!is24Hour(row.start)||!is24Hour(row.end))note(key,"Choose valid start and end times.");
+      else if(row.start>=row.end)note(key,row.start>row.end?
+        (draft[direction].length>=7?"An overnight cycle needs two slots. Free one slot first.":
+          "Use Split overnight below to create two schedules."):"End must be later than Start.");
+      if(!row.days.length)note(key,"Choose at least one weekday.");
+      if(!Number.isInteger(row.percent)||row.percent<1||row.percent>100)note(key,"Power must be a whole percentage from 1 to 100.");
+      rows.push({key,direction,row});
+    }
+  }
+  for(let i=0;i<rows.length;i++)for(const b of rows.slice(i+1)){
+    const a=rows[i],days=DAYS.filter(day=>a.row.days.includes(day)&&b.row.days.includes(day));
+    if(days.length&&is24Hour(a.row.start)&&is24Hour(a.row.end)&&is24Hour(b.row.start)&&is24Hour(b.row.end)&&
+       a.row.start<a.row.end&&b.row.start<b.row.end&&a.row.start<b.row.end&&b.row.start<a.row.end){
+      for(const [left,right] of [[a,b],[b,a]])note(left.key,"Overlaps "+
+        (right.direction==="charge"?"charging":"discharging")+" schedule "+right.row.slotNumber+" on "+days.join(", ")+".");
+    }
+  }
+  return issues;
 }
 // The shaded window represents the visible part of the fetched history.
 // Keep its three hit targets separate even at the 30-second zoom limit.
@@ -612,6 +684,8 @@ class SajTOUDynamicCard extends HTMLElement {
     this.attachShadow({mode:"open"});
     this._cfg = {};
     this._drafts = new Map();
+    this._draftStorageError = false;
+    this._lastActionOpen = false;
     this._selected = "";
     this._lastSignature = "";
     this._lastEnergySignature = "";
@@ -620,10 +694,12 @@ class SajTOUDynamicCard extends HTMLElement {
     this._fallbackBusy = false;
     this._fallbackFeedback = "";
     this._fallbackFeedbackError = false;
+    this._touExportFeedback = "";
+    this._touExportFeedbackError = false;
     this._modeFeedback = "";
     this._modeFeedbackError = false;
     this._modeBusyEntry = "";
-    this._vppDuration = 10;
+    this._vppDuration = 5;
     this._vppPreviewBusy = false;
     this._vppPreviewText = "";
     this._vppPreviewError = false;
@@ -637,6 +713,15 @@ class SajTOUDynamicCard extends HTMLElement {
     this._refreshNotice = "";
     this._refreshNoticeError = false;
     this._schedulePreview = new Map();
+    this._slotOpen = new Map();
+    this._vppActionBusy = false;
+    this._vppStartDelay = 0;
+    this._vppTiming={delay:{value:0,unit:"now"},duration:{value:5,unit:"minutes"}};
+    this._vppActionMessage = "";
+    this._vppActionError = false;
+    this._controlHelpOpen = false;
+    this._vppRequestToken = 0;
+    this._vppSupervisorToken = 0;
     this._previewBusy = false;
     this._scheduleWriteBusy = false;
     this._scheduleWriteFeedback = "";
@@ -666,7 +751,7 @@ class SajTOUDynamicCard extends HTMLElement {
     this._historyViewport = null;
     this._historyAnchor = null;
     this._historyCursorEpoch = null;
-    this._historyVisible = {solar:true,home:true,battery:true,grid:true,soc:true};
+    this._historyVisible = {solar:true,home:true,battery:false,grid:false,soc:true};
     this._historySignature = "";
     this._historyFetchedAt = 0;
     this._forecastHistoryData = null;
@@ -676,13 +761,21 @@ class SajTOUDynamicCard extends HTMLElement {
     this._forecastHistoryFetchedAt = 0;
   }
   setConfig(config) {this._cfg=config||{};this.render();}
+  connectedCallback(){
+    if(!this._controlTicker&&typeof window.setInterval==="function")
+      this._controlTicker=window.setInterval(()=>this._updateControlClock(),1000);
+  }
+  disconnectedCallback(){
+    if(this._controlTicker)window.clearInterval(this._controlTicker);
+    this._controlTicker=null;
+  }
   set hass(hass) {
     this._hass=hass;
     // Only re-render if actual published state/attributes changed,
     // preserving controls and their current focus between HA updates.
     const devices = findDevices(hass);
     const sig = devices.map(g => [g.id, ...roles.map(r => {
-      const s=g.entities[r]; return s ? s.state+"|"+JSON.stringify(s.attributes.schedules || [])+"|"+(s.attributes.last_verified_read||""):"";
+      const s=g.entities[r]; return s ? s.state+"|"+JSON.stringify(s.attributes.schedules || [])+"|"+(s.attributes.last_verified_read||"")+"|"+(s.attributes.raw_tou_battery_export_code??"unknown")+"|"+JSON.stringify(s.attributes.vpp_action||{}):"";
     })].join(":")).join(";");
     const energySig=Object.values(SAFE_ENERGY_IDS).map(id=>
       hass.states?.[id]?.state??"—").join("|");
@@ -696,8 +789,7 @@ class SajTOUDynamicCard extends HTMLElement {
       this._lastEnergySignature=combinedEnergySig;
       // Follow external elekeeper changes unless the user is editing a draft.
       devices.forEach(g=>{
-        const existing=this._drafts.get(g.id);
-        if (existing && !existing.changed) this._drafts.set(g.id,cloneDraft(g));
+        this._draftFor(g,true);
       });
       this.render();
     } else if(combinedEnergySig!==this._lastEnergySignature) {
@@ -719,13 +811,108 @@ class SajTOUDynamicCard extends HTMLElement {
         if(old)old.replaceWith(this._energyOverview());
         else this.render();
       }
-      // On Control, do nothing: a cost/forecast/energy sensor update must
-      // NEVER discard focus from live mode, fallback or TOU schedule editors.
+      if(this._page==="control"){
+        // Update only the battery readout: preserve every focused control.
+        const group=devices.find(g=>g.id===this._selected)||devices[0];
+        const old=this.shadowRoot?.querySelector(".vppLivePower");
+        if(group&&old){
+          const next=this._vppLivePower(group);
+          if(next.textContent!==old.textContent)old.replaceWith(next);
+          else old.title=next.title;
+        }
+      }
     }
   }
   _goPage(page){
     this._page=page;
     this.render();
+  }
+  _draftStorageKey(id){
+    const user=this._hass?.user?.id;
+    return user?"saj-h2-schedule-draft:v1:"+user+":"+id:null;
+  }
+  _clearStoredDraft(id){
+    const key=this._draftStorageKey(id);
+    if(key)try{window.sessionStorage.removeItem(key);}catch(_){this._draftStorageError=true;}
+  }
+  _storeDraft(id,draft){
+    const key=this._draftStorageKey(id);
+    if(!key)return;
+    try{
+      if(!draft.changed){window.sessionStorage.removeItem(key);return;}
+      const value={schema:1,entry:id,savedAt:Date.now(),charge:draft.charge,discharge:draft.discharge,
+        baselineCharge:draft.baselineCharge,baselineDischarge:draft.baselineDischarge};
+      window.sessionStorage.setItem(key,JSON.stringify(value));
+    }catch(_){this._draftStorageError=true;}
+  }
+  _recoverDraft(group,current){
+    const key=this._draftStorageKey(group.id);
+    if(!key)return current;
+    try{
+      const raw=window.sessionStorage.getItem(key);
+      if(!raw)return current;
+      if(raw.length>64000)throw Error("Oversized draft");
+      const saved=JSON.parse(raw);
+      if(saved.schema!==1||saved.entry!==group.id||!Number.isFinite(saved.savedAt)||
+         Date.now()-saved.savedAt>7*86400000||saved.savedAt>Date.now()+60000)throw Error("Expired draft");
+      const validate=(name,baseline)=>{
+        const values=saved[name],seen=new Set();
+        if(!Array.isArray(values)||values.length>7)throw Error("Invalid draft rows");
+        return values.map(r=>{
+          const slot=baseline?r.slot:r.slotNumber;
+          if(!Number.isInteger(slot)||slot<1||slot>7||seen.has(slot)||!is24Hour(r.start)||!is24Hour(r.end)||
+             !Number.isInteger(r.percent)||r.percent<0||r.percent>100)throw Error("Invalid draft row");
+          seen.add(slot);
+          if(baseline){
+            if(!Number.isInteger(r.day_mask)||r.day_mask<0||r.day_mask>127)throw Error("Invalid baseline");
+            return {slot,start:r.start,end:r.end,day_mask:r.day_mask,percent:r.percent};
+          }
+          if(!Array.isArray(r.days)||new Set(r.days).size!==r.days.length||r.days.some(day=>!DAYS.includes(day)))
+            throw Error("Invalid weekdays");
+          return {slotNumber:slot,start:r.start,end:r.end,percent:r.percent,days:[...r.days]};
+        });
+      };
+      const baselineCharge=validate("baselineCharge",true),baselineDischarge=validate("baselineDischarge",true);
+      const charge=validate("charge",false),discharge=validate("discharge",false);
+      for(const [rows,baseline] of [[charge,baselineCharge],[discharge,baselineDischarge]])for(const row of rows){
+        const before=baseline.find(r=>r.slot===row.slotNumber);
+        Object.assign(row,{original:!!before,savedStart:before?.start,savedEnd:before?.end,
+          savedDayMask:before?.day_mask,savedPercent:before?.percent});
+      }
+      return {...current,charge,discharge,baselineCharge,baselineDischarge,changed:true,recovered:true};
+    }catch(_){
+      // Bad or expired browser data is never promoted into a save payload.
+      this._clearStoredDraft(group.id);return current;
+    }
+  }
+  _draftFor(group,refreshClean=false){
+    let draft=this._drafts.get(group.id);
+    if(draft?.changed)return draft;
+    if(!isValid(group.entities.charge_schedules)||!isValid(group.entities.discharge_schedules))
+      return draft||cloneDraft(group);
+    if(draft&&!refreshClean&&!draft.recoveryDeferred)return draft;
+    draft=cloneDraft(group);
+    if(this._vppOwnsSettings(group))draft.recoveryDeferred=true;
+    else draft=this._recoverDraft(group,draft);
+    this._drafts.set(group.id,draft);
+    return draft;
+  }
+  _draftConflicts(group,draft){
+    return draft.changed&&isValid(group.entities.charge_schedules)&&isValid(group.entities.discharge_schedules)&&
+      draftBaseline(draft)!==draftBaseline(cloneDraft(group));
+  }
+  _updateControlClock(){
+    if(this._page!=="control"||!this._hass)return;
+    const group=findDevices(this._hass).find(g=>g.id===this._selected);
+    if(!group)return;
+    const countdown=this.shadowRoot?.querySelector(".vppCountdown");
+    if(countdown)countdown.textContent=this._countdownText(group.entities.sync_status?.attributes?.vpp_action);
+    const old=this.shadowRoot?.querySelector(".vppLivePower");
+    if(old){
+      const next=this._vppLivePower(group);
+      if(next.textContent!==old.textContent)old.replaceWith(next);
+      else old.title=next.title;
+    }
   }
   _costState(){
     if(!this._hass?.states)return null;
@@ -1467,18 +1654,25 @@ class SajTOUDynamicCard extends HTMLElement {
     const learning=data.learning||{};
     const historical=learning.historical||{};
     const issued=learning.issued_forecast_accuracy||{};
+    const learningKnown=Number.isFinite(learning.clear_sky_hours);
+    const historyKnown=typeof historical.status==="string";
+    const accuracyKnown=Number.isFinite(issued.days_scored);
+    if(!state||["unknown","unavailable"].includes(state.state)||data.weather_available===false)
+      add(section,el("p","forecastNotice",data.forecast_data_available?
+        "Weather update unavailable. Showing the last forecast; saved learning is retained.":
+        "Weather forecast unavailable. Saved learning is separate and is shown below when available."));
     const card=el("section","forecastSettings forecastLearning");
     add(card,el("h3",null,"Forecast learning & accuracy"));
     const summary=el("div","learningSummary");
     for(const [label,value,help] of [
-      ["Live learning",(learning.clear_sky_hours??0)+" h",
-       "Clear-sky recorded hours"],
-      ["Historical model",historical.approved?"Validated":
+      ["Live learning",learningKnown?learning.clear_sky_hours+" h":"Unavailable",
+       learningKnown?"Clear-sky recorded hours":"Learning metadata is unavailable; this does not mean it was erased"],
+      ["Historical model",!historyKnown?"Unavailable":historical.approved?"Validated":
        (historical.eligible_hours??0)+" h available",
-       historical.status||"History not analysed"],
+       historical.status||"Saved calibration metadata is unavailable"],
       ["Forward accuracy",typeof issued.mae_kwh==="number"?
        issued.mae_kwh.toFixed(2)+" kWh MAE":"Pending",
-       (issued.days_scored||0)+" saved predictions scored"+
+       (accuracyKnown?issued.days_scored+" saved predictions scored":"Accuracy metadata is unavailable")+
        (issued.days_scored>=10?" · "+issued.trend:"")]
     ]){
       const box=el("div","learningStat");
@@ -1518,7 +1712,7 @@ class SajTOUDynamicCard extends HTMLElement {
         " kWh MAE · Adjusted "+historical.corrected_mae_kwh.toFixed(2)+
         " kWh MAE · "+(historical.approved?"Validated":"Not applied")));
     }
-    add(details,el("p","muted",
+    if(historyKnown)add(details,el("p","muted",
       "Recorder solar statistics: "+(historical.power_stat_hours??0)+
       " hours · Battery SOC statistics: "+(historical.soc_stat_hours??0)+
       " hours · Qualifying clear-sky samples: "+
@@ -2897,6 +3091,7 @@ class SajTOUDynamicCard extends HTMLElement {
     return panel;
   }
   render() {
+    for(const [id,draft] of this._drafts)if(draft.changed)this._storeDraft(id,draft);
     if (!this.shadowRoot || !this._hass) return;
     const devices = findDevices(this._hass);
     if (!devices.some(g=>g.id===this._selected)) this._selected=devices[0]&&devices[0].id || "";
@@ -2948,6 +3143,7 @@ class SajTOUDynamicCard extends HTMLElement {
         el("span","muted",devices.length+" devices available"));
       const select=el("select");
       select.setAttribute("aria-label","Active SAJ inverter");
+      select.disabled=this._vppActionBusy||this._modeBusy||this._fallbackBusy||this._scheduleWriteBusy||this._vppPreviewBusy||this._vppSupervisorBusy;
       const names=devices.map(g=>
         (g.entities.operating_mode?.attributes.friendly_name||"SAJ H2")
           .replace(/ Operating mode$/i,"").trim()||"SAJ H2");
@@ -2959,6 +3155,11 @@ class SajTOUDynamicCard extends HTMLElement {
       });
       select.addEventListener("change",e=>{
         this._selected=e.target.value;
+        this._vppRequestToken++;this._vppSupervisorToken++;
+        this._vppPreviewBusy=false;this._vppSupervisorBusy=false;
+        this._vppPreviewReport=null;this._vppPreviewText="";
+        this._vppSupervisorData=null;this._vppSupervisorMessage="";
+        this._vppSupervisorOpen=false;this._touExportFeedback="";
         this._schedulePlan=null;this._schedulePlanKey="";
         this._modeFeedback="";this._fallbackFeedback="";
         this._scheduleWriteFeedback="";
@@ -2987,7 +3188,10 @@ class SajTOUDynamicCard extends HTMLElement {
       this._scheduleWriteBusy||this._previewBusy;
     reload.addEventListener("click",()=>this._refreshMode(group));
     add(right,reload);
-    add(status,statusIndicator,right);
+    const left=el("div","readbackLeft");
+    left.append(statusIndicator);
+    if(this._page==="control")left.append(this._controlStateBadges(group));
+    add(status,left,right);
     add(card,status);
     if(this._refreshNotice){
       const notice=el("div","readbackNotice "+
@@ -3006,23 +3210,13 @@ class SajTOUDynamicCard extends HTMLElement {
     }
     // Control is a deliberate separate tab. All existing confirmation,
     // readback age, write locks, draft state and safety checks stay intact.
-    add(card,this._vppQuickActions(group));
-    if (!this._drafts.has(group.id)) this._drafts.set(group.id,cloneDraft(group));
-    const draft=this._drafts.get(group.id);
+    const draft=this._draftFor(group);
+    const issues=scheduleIssues(draft);
+    const conflict=this._draftConflicts(group,draft);
+    const hub=el("section","controlHub");
+    hub.append(this._vppQuickActions(group));
+    card.append(hub);
     const meta=el("section","controlPanel");
-    const metaHead=el("div","controlPanelHead");
-    const liveMode=e.operating_mode?.state||"Unavailable";
-    const outsideMode=e.outside_schedule?.state||"Unavailable";
-    const states=el("div","controlSummary");
-    const modeStatus=el("span","summaryState");
-    add(modeStatus,el("span","summaryLabel","Operating"),
-      el("strong",null,liveMode));
-    const fallbackStatus=el("span","summaryState");
-    add(fallbackStatus,el("span","summaryLabel","Outside TOU"),
-      el("strong",null,outsideMode));
-    add(states,modeStatus,fallbackStatus);
-    add(metaHead,el("h3",null,"Inverter controls"),states);
-    add(meta,metaHead);
     const controlColumns=el("div","controlColumns");
     const modepane=el("div","controlCell");
     const modeHeading=el("div","controlSubhead");
@@ -3031,10 +3225,10 @@ class SajTOUDynamicCard extends HTMLElement {
     const modeValue=e.operating_mode?.attributes.raw_mode_code;
     const freshTime=e.operating_mode?.attributes.last_verified_read;
     const ageSeconds=freshTime?(Date.now()-new Date(freshTime).getTime())/1000:Infinity;
-    const canOperate=good && Number.isInteger(modeValue) &&
+    const canOperate=!this._vppOwnsSettings(group)&&!this._vppActionBusy&&good && Number.isInteger(modeValue) &&
       (modeValue===0 || modeValue===1) &&
       [0,1].includes(e.outside_schedule?.attributes.raw_fallback_code) &&
-      Number.isFinite(ageSeconds) && ageSeconds>=0 && ageSeconds<=180 &&
+      isFreshReadbackAge(ageSeconds) &&
       !this._modeBusy && !this._fallbackBusy && !draft.changed &&
       Number.isInteger(e.charge_count?.attributes.slot_enable_mask) &&
       e.charge_count?.attributes.slot_enable_mask>=0 &&
@@ -3049,28 +3243,16 @@ class SajTOUDynamicCard extends HTMLElement {
     ]) {
       const button=el("button",null,text);
       button.type="button";
-      button.disabled=!canOperate || modeValue===target;
+      button.disabled=this._vppOwnsSettings(group)||this._vppActionBusy||this._modeBusy||this._fallbackBusy||this._scheduleWriteBusy||
+        this._previewBusy||this._refreshBusy||this._touExportBusy||this._vppPreviewBusy||this._vppSupervisorBusy||draft.changed;
       button.setAttribute("aria-pressed",String(modeValue===target));
-      button.title=modeValue===target?"Already current mode":
-        "One confirmed live inverter operating-mode write";
+      button.title="Automatically check live inverter data, then confirm a change if needed";
       button.addEventListener("click",()=>this._requestMode(group,target,service));
       controls.append(button);
     }
-    const blockers=[];
-    if (!good) blockers.push("one or more sensor readings unavailable");
-    if (!Number.isInteger(modeValue) || ![0,1].includes(modeValue)) blockers.push("unsupported mode reading");
-    if (![0,1].includes(e.outside_schedule?.attributes.raw_fallback_code)) blockers.push("unsupported outside-TOU setting");
-    if (!Number.isFinite(ageSeconds) || ageSeconds<0 || ageSeconds>180) blockers.push("readback older than 3 minutes");
-    if (draft.changed) blockers.push("local draft modified");
-    if (!Number.isInteger(e.charge_count?.attributes.slot_enable_mask) ||
-        !Number.isInteger(e.discharge_count?.attributes.slot_enable_mask))
-      blockers.push("schedule enable masks unavailable");
-    add(modepane,controls,
-      el("p","muted controlHint",
-        this._modeBusy?"Applying and verifying mode; do not click again.":
-        blockers.length?"Live switch blocked: "+blockers.join("; ")+
-          ". Use Refresh / reload data above.":
-        "Mode changes are verified by direct Modbus readback. elekeeper may lag."));
+    modepane.append(controls);
+    if(this._modeBusy||draft.changed)add(modepane,el("p","muted controlHint",
+      this._modeBusy?"Applying and verifying…":"Save or discard schedule edits first."));
     if (this._modeFeedback) {
       add(modepane,el("div","liveResult "+(this._modeFeedbackError?"bad":"okay"),this._modeFeedback));
     }
@@ -3096,9 +3278,9 @@ class SajTOUDynamicCard extends HTMLElement {
     const fallbackReadAt=e.outside_schedule?.attributes.last_verified_read;
     const fallbackAge=fallbackReadAt?
       (Date.now()-new Date(fallbackReadAt).getTime())/1000:Infinity;
-    fallbackTrigger.disabled=![0,1].includes(fallbackRaw) || ![0,1].includes(modeValue) ||
+    fallbackTrigger.disabled=this._vppOwnsSettings(group)||this._vppActionBusy||![0,1].includes(fallbackRaw) || ![0,1].includes(modeValue) ||
       !good || this._fallbackBusy || this._modeBusy || this._scheduleWriteBusy ||
-      !Number.isFinite(fallbackAge) || fallbackAge<0 || fallbackAge>180;
+      !isFreshReadbackAge(fallbackAge);
     const toggleMenu=open=>{
       fallbackOptions.hidden=!open;
       fallbackTrigger.setAttribute("aria-expanded",String(open));
@@ -3136,22 +3318,42 @@ class SajTOUDynamicCard extends HTMLElement {
       if(!fallbackMenu.contains(ev.relatedTarget))toggleMenu(false);
     });
     add(fallbackMenu,fallbackTrigger,fallbackOptions);
-    add(fallbackPane,fallbackMenu,
-      el("p","muted",
-        this._fallbackBusy?"Applying and verifying inverter setting…":
-        "Self-consumption uses the battery outside scheduled periods. "+
-        "Standby may stop battery charging/discharging outside TOU periods."));
+    fallbackPane.append(fallbackMenu);
+    if(this._fallbackBusy)add(fallbackPane,el("p","muted","Applying and verifying…"));
     if(this._fallbackFeedback){
       add(fallbackPane,el("div","liveResult "+(this._fallbackFeedbackError?"bad":"okay"),
         this._fallbackFeedback));
     }
     add(controlColumns,modepane,fallbackPane);
-    add(meta,controlColumns);add(card,meta);
+    const exportPane=el("div","controlCell touExportControl");
+    const exportRaw=e.outside_schedule?.attributes.raw_tou_battery_export_code;
+    const exportHeading=el("div","controlSubhead");
+    add(exportHeading,el("h4",null,"Battery export during TOU"),
+      el("strong",exportRaw===0?"warn":"muted",
+        exportRaw===1?"Allowed":exportRaw===0?"Blocked":"Unavailable"));
+    const exportButton=el("button","touExportButton",
+      exportRaw===1?"Block battery export":"Allow battery export");
+    exportButton.type="button";
+    exportButton.disabled=!canOperate || ![0,1].includes(exportRaw) ||
+      this._scheduleWriteBusy || this._previewBusy || this._refreshBusy;
+    exportButton.addEventListener("click",()=>this._changeTOUExport(group,1-exportRaw));
+    add(exportPane,exportHeading,exportButton);
+    if(exportRaw===0)add(exportPane,el("p","muted","Battery export is blocked."));
+    if(![0,1].includes(exportRaw))add(exportPane,el("p","muted","Permission reading unavailable."));
+    if(this._touExportFeedback)add(exportPane,el("div",
+      "liveResult "+(this._touExportFeedbackError?"bad":"okay"),this._touExportFeedback));
+    add(controlColumns,exportPane);
+    add(meta,controlColumns);add(hub,meta,this._controlHelp());
     const sectionHead=el("div","scheduleTitle");
     add(sectionHead,el("h3",null,"Charging & discharging"),
       draft.changed?el("span","unsavedPill","● Unsaved changes"):
-      el("span","muted","7 slots available per direction"));
+      el("span","muted","Up to 7 schedules per direction"));
     add(card,sectionHead);
+    if(draft.recovered)add(card,el("p","draftRecovery muted","Recovered unsaved edits from this tab. Save is still required."));
+    if(draft.changed&&this._draftStorageError)add(card,el("p","warn",
+      "Draft recovery is unavailable in this browser. Keep this page open until you save."));
+    if(conflict)add(card,el("p","warn draftConflict",
+      "Inverter schedules changed since these edits. Reload from inverter before making a new draft."));
     const columns=el("div","grid scheduleGrid");
     add(columns,this.scheduleSection(group,"charge",draft),this.scheduleSection(group,"discharge",draft));
     add(card,columns);
@@ -3161,6 +3363,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const reset=el("button","secondaryAction","↶ Reload from inverter");
     reset.addEventListener("click",()=>{
       if(draft.changed && !window.confirm("Discard unsaved schedule changes and reload inverter settings?"))return;
+      this._clearStoredDraft(group.id);
       this._drafts.set(group.id,cloneDraft(group));
       this._schedulePlan=null;this._schedulePlanKey="";this._schedulePreview.clear();
       this._scheduleWriteFeedback="";this._scheduleWriteError=false;
@@ -3170,15 +3373,16 @@ class SajTOUDynamicCard extends HTMLElement {
       this._scheduleWriteBusy?"Applying & verifying…":
       this._previewBusy?"Validating saved settings…":
       "Save schedule changes to inverter");
-    const canSave=draft.changed &&
+    const canSave=!conflict&&!issues.size&&!this._vppOwnsSettings(group)&&!this._vppActionBusy&&draft.changed &&
       [0,1].includes(e.operating_mode?.attributes.raw_mode_code) &&
       !this._scheduleWriteBusy && !this._previewBusy && !this._modeBusy && !this._fallbackBusy;
     save.disabled=!canSave;
-    save.title=canSave?
+    save.title=conflict?"Reload the changed inverter schedules first":issues.size?"Fix the warnings beside the affected schedules":canSave?
       "Validate live device settings, confirm, and save changed schedule registers":
       "Make a schedule edit to enable saving";
     save.addEventListener("click",()=>this._saveSchedules(group));
-    add(footer,reset,save);add(card,footer);
+    add(footer,reset,save);
+    if(draft.changed||this._scheduleWriteBusy||this._previewBusy||this._scheduleWriteFeedback)add(card,footer);
     if(draft.changed && ![0,1].includes(e.operating_mode?.attributes.raw_mode_code))
       add(card,el("div","warn",
         "Unsupported operating mode: saving schedule edits is blocked."));
@@ -3190,15 +3394,56 @@ class SajTOUDynamicCard extends HTMLElement {
       add(card,el("p","muted","Last detected change: "+change.join("; ")));
     }
     const helper=el("p","scheduleFootnote",
-      "Power (W) is estimated. Saves are confirmed and verified. "+
-      "Interrupted writes may leave partial settings; check elekeeper before retrying.");
+      "TOU power sets the grid import/export target, not fixed battery watts. Actual battery power may differ.");
     helper.title="Schedule changes are written one register at a time, not atomically. "+
       "Overnight periods use the Split overnight option. Weekend day bits "+
       "are inferred from combined Saturday+Sunday readings.";
     add(card,helper);
   }
+  async _changeTOUExport(group,target){
+    if(this._fallbackBusy||this._modeBusy||this._scheduleWriteBusy||this._previewBusy||this._refreshBusy)return;
+    const current=this._hass?findDevices(this._hass).find(g=>g.id===group.id):null;
+    const e=current?.entities,draft=this._drafts.get(group.id);
+    const before=e?.outside_schedule?.attributes.raw_tou_battery_export_code;
+    const mode=e?.operating_mode?.attributes.raw_mode_code;
+    const fallback=e?.outside_schedule?.attributes.raw_fallback_code;
+    const readAt=e?.outside_schedule?.attributes.last_verified_read;
+    const age=readAt?(Date.now()-new Date(readAt).getTime())/1000:Infinity;
+    if(!e||!roles.every(r=>isValid(e[r]))||![0,1].includes(before)||![0,1].includes(target)||
+       before===target||![0,1].includes(mode)||![0,1].includes(fallback)||
+       !isFreshReadbackAge(age)||!draft||draft.changed){
+      this._touExportFeedback="Export change blocked: refresh device data and finish or discard schedule edits.";
+      this._touExportFeedbackError=true;this.render();return;
+    }
+    if(!window.confirm((target===1?"Allow":"Block")+" battery energy export during TOU discharge periods?\n\n"+
+      (target===1?"This can discharge the battery and export energy during saved periods. ":
+        "Saved discharge periods will no longer export battery energy. ")+
+      "Operating mode, schedules and existing protection/export limits are preserved. One verified setting change."))return;
+    const data={target,expected_permission:before,expected_mode:mode,expected_fallback:fallback,
+      expected_charge:draft.baselineCharge,expected_discharge:draft.baselineDischarge,
+      confirmation:target===1?"I ALLOW BATTERY EXPORT DURING TOU":"I BLOCK BATTERY EXPORT DURING TOU",
+      device_model:"H2-10K-S3-A",control_firmware:"v2.018"};
+    if(group.id&&!group.id.startsWith("sensor."))data.entry_id=group.id;
+    this._fallbackBusy=true;this._touExportFeedback="Verifying the battery-export permission change…";
+    this._touExportFeedbackError=false;this.render();
+    try{
+      const answer=await this._hass.callWS({type:"call_service",domain:"saj_h2_control_enhanced",
+        service:"supervised_tou_battery_export",service_data:data,return_response:true});
+      const report=answer?.response||answer;
+      if(report?.status!=="TOU_EXPORT_VERIFIED_BY_MODBUS"||report.write_sent!==true||
+         report.after_permission_raw!==target||report.mode_unchanged!==true||
+         report.fallback_unchanged!==true||report.charge_and_discharge_unchanged!==true)
+        throw Error("Permission response was not fully verified");
+      this._touExportFeedback="Verified: TOU battery export "+(target===1?"allowed":"blocked")+
+        ". Saved schedules and operating mode preserved.";
+    }catch(error){
+      this._touExportFeedback="Unable to verify export permission: "+(error?.message||String(error))+
+        ". A command may have been sent. Do not retry; inspect inverter readback and elekeeper.";
+      this._touExportFeedbackError=true;
+    }finally{this._fallbackBusy=false;this.render();}
+  }
   async _changeOutsideTOU(group,target){
-    if(this._fallbackBusy || this._modeBusy || this._scheduleWriteBusy)return;
+    if(this._vppOwnsSettings(group)||this._vppActionBusy||this._fallbackBusy || this._modeBusy || this._scheduleWriteBusy)return;
     const device=this._hass?findDevices(this._hass).find(g=>g.id===group.id):null;
     const e=device?.entities;
     const before=e?.outside_schedule?.attributes.raw_fallback_code;
@@ -3206,8 +3451,7 @@ class SajTOUDynamicCard extends HTMLElement {
     const readAt=e?.outside_schedule?.attributes.last_verified_read;
     const age=readAt?(Date.now()-new Date(readAt).getTime())/1000:Infinity;
     if(![0,1].includes(before)||![0,1].includes(operating)||
-       ![0,1].includes(target)||before===target||!Number.isFinite(age)||
-       age<0||age>180){
+       ![0,1].includes(target)||before===target||!isFreshReadbackAge(age)){
       this._fallbackFeedback="Setting changed or reading is stale. Refresh inverter state first.";
       this._fallbackFeedbackError=true;this.render();return;
     }
@@ -3305,104 +3549,199 @@ class SajTOUDynamicCard extends HTMLElement {
       this.render();
     }
   }
+  _controlStateBadges(group){
+    const badges=el("div","controlSummary");
+    for(const [label,key] of [["Operating","operating_mode"],["Outside TOU","outside_schedule"]]){
+      const badge=el("span","summaryState");
+      add(badge,el("span","summaryLabel",label),
+        el("strong",null,isValid(group.entities[key])?group.entities[key].state:"Unavailable"));
+      badges.append(badge);
+    }
+    return badges;
+  }
+  _controlHelp(){
+    const help=el("details","controlHelp");help.open=this._controlHelpOpen;
+    help.addEventListener("toggle",()=>this._controlHelpOpen=help.open);
+    add(help,el("summary",null,"About these controls"),
+      el("p","muted","Mode buttons check the inverter automatically. Self-consumption uses the battery outside scheduled periods; Standby may pause it."),
+      el("p","muted","Quick actions pause your usual schedules and restore them afterwards. Keep Home Assistant online so it can remove temporary schedules; otherwise they may repeat the following week."),
+      el("p","muted","Now uses the next available whole minute. Overnight runs pause for one minute at midnight. TOU power is the grid target; actual battery output depends on the inverter and battery limits."));
+    return help;
+  }
+  _vppIsActive(group){
+    const status=group.entities.sync_status?.attributes?.vpp_action?.status;
+    return ["waiting","arming","scheduled","running","stopping","recovering","review"].includes(status);
+  }
+  _vppOwnsSettings(group){
+    return this._vppIsActive(group)&&group.entities.sync_status?.attributes?.vpp_action?.status!=="waiting";
+  }
+  _vppTimingMinutes(key){
+    const item=this._vppTiming[key];
+    if(key==="delay"&&item.unit==="now")return 0;
+    const factor={minutes:1,hours:60}[item.unit];
+    return Number.isInteger(item.value)&&item.value>=(key==="delay"?0:1)?item.value*factor:NaN;
+  }
+  _countdownText(state,now=Date.now()){
+    if(!state)return "";
+    if(state.status==="review")return "Check needed. Use Stop to check and restore.";
+    if(["stopping","recovering"].includes(state.status))return "Restoring your settings…";
+    const deviceClock=state.status!=="waiting";
+    const start=Date.parse(deviceClock&&state.active_utc||state.start_local),
+      end=Date.parse(deviceClock&&state.cleanup_utc||state.end_local);
+    if(!Number.isFinite(start)||!Number.isFinite(end))return "Checking the action time…";
+    const remaining=Math.ceil(((now<start?start:end)-now)/1000);
+    if(now>=end)return "Waiting for restoration confirmation…";
+    const hours=Math.floor(remaining/3600),minutes=Math.floor(remaining%3600/60),seconds=remaining%60;
+    const duration=(hours?hours+" h ":"")+(hours||minutes?minutes+" min ":"")+seconds+" sec";
+    return (now<start?"Starts in ":"Window ends in ")+duration;
+  }
+  _actionWindow(state){
+    const format=value=>{
+      const date=new Date(value);
+      if(!value||!Number.isFinite(date.getTime()))return "Unavailable";
+      const options={month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false};
+      try{return date.toLocaleString(undefined,{...options,timeZone:this._hass?.config?.time_zone});}
+      catch(_){return date.toLocaleString(undefined,options);}
+    };
+    return format(state.start_local)+" – "+format(state.end_local);
+  }
+  _lastAction(state){
+    if(!state||!["completed","stopped","stopped_with_changes"].includes(state.status)||!state.direction)return null;
+    const details=el("details","lastAction");details.open=this._lastActionOpen;
+    details.addEventListener("toggle",()=>this._lastActionOpen=details.open);
+    const label=state.status==="completed"?"Completed":state.status==="stopped_with_changes"?"Stopped with changes":"Stopped / cancelled";
+    add(details,el("summary",null,"Last action · "+(state.direction==="charge"?"Charge":"Discharge")+" · "+label),
+      el("p","muted","Planned window: "+this._actionWindow(state)));
+    if(state.message)add(details,el("p",state.status==="stopped_with_changes"?"warn":"muted",state.message));
+    if(state.exact_restoration===true)add(details,el("p","okay","Original settings fully restored and verified."));
+    if(state.external_changes_preserved===true)add(details,el("p","warn","Changes from another app were kept. This was not a full restore."));
+    if(state.error)add(details,el("p","bad",state.error));
+    return details;
+  }
+  _vppLivePower(group){
+    const state=Object.values(this._hass?.states||{}).find(s=>
+      s.attributes?.saj_tou_role==="cost_estimate"&&s.attributes?.saj_tou_entry_id===group.id);
+    const reading=state?.attributes?.live_battery;
+    const age=reading?.read_at?(Date.now()-new Date(reading.read_at).getTime())/1000:Infinity;
+    const row=el("p","vppLivePower muted");
+    const valid=reading?.available===true&&Number.isFinite(age)&&age>=-5&&age<=90&&
+      typeof reading.power_w==="number"&&Number.isFinite(reading.power_w);
+    if(!valid){row.textContent="Battery reading unavailable.";return row;}
+    const watts=reading.power_w;
+    row.textContent="Live battery · "+(Math.abs(watts)<100?"Near idle ("+fmtPower(watts)+")":
+      fmtPower(watts)+(watts<0?" charging":" discharging"))+
+      (typeof reading.soc_percent==="number"&&Number.isFinite(reading.soc_percent)&&
+        reading.soc_percent>=0&&reading.soc_percent<=100?" · "+reading.soc_percent.toFixed(0)+"%":"");
+    row.title="Read "+formatLocalTime(reading.read_at);
+    return row;
+  }
   _vppQuickActions(group){
-    const e=group.entities;
     const section=el("section","vppQuickActions");
+    const state=group.entities.sync_status?.attributes?.vpp_action;
+    const active=this._vppIsActive(group);
+    const busy=this._vppActionBusy||this._modeBusy||this._fallbackBusy||this._touExportBusy||this._scheduleWriteBusy||
+      ["arming","stopping","recovering"].includes(state?.status);
+    const draft=this._drafts.get(group.id)?.changed;
     const heading=el("div","vppQuickHead");
-    add(heading,el("h3",null,"VPP quick actions"),
-      el("span","muted","Timed dispatch · safe preview"));
-    add(section,heading);
+    heading.append(el("h3",null,"Quick actions"));
+    if(active)add(heading,el("span","vppBadge",({waiting:"Waiting",arming:"Setting up",scheduled:"Scheduled",
+      running:"Running",stopping:"Restoring",recovering:"Restoring",review:"Check needed"})[state.status]||"Active"));
+    section.append(heading);
     const picker=el("div","vppQuickRow");
-    const duration=el("select");
-    duration.setAttribute("aria-label","VPP dispatch duration");
-    for(const [minutes,label] of [[5,"5 minutes"],[10,"10 minutes"],[60,"1 hour"]]){
-      const opt=el("option",null,label);
-      opt.value=String(minutes);
-      opt.selected=this._vppDuration===minutes;
-      duration.append(opt);
-    }
-    duration.disabled=this._vppPreviewBusy;
-    duration.addEventListener("change",()=>{
-      this._vppDuration=Number(duration.value);
-      this._vppPreviewText="";
-      this._vppPreviewReport=null;
-      this.render();
-    });
-    picker.append(duration);
-    for(const [direction,label] of [
-      ["charge","Preview max charge"],
-      ["discharge","Preview max discharge"]
-    ]){
-      const button=el("button","vppPreviewButton",label);
-      button.type="button";
-      button.disabled=this._vppPreviewBusy || this._modeBusy ||
-        this._fallbackBusy || this._scheduleWriteBusy;
-      button.title="Inspect the real TOU registers; read-only, no battery action";
-      button.addEventListener("click",()=>this._previewVpp(group,direction));
-      picker.append(button);
-    }
-    const mode=e.operating_mode?.attributes?.raw_mode_code;
-    const last=e.operating_mode?.attributes?.last_verified_read;
-    const age=last?(Date.now()-new Date(last).getTime())/1000:Infinity;
-    const draft=this._drafts.get(group.id);
-    const chargeMask=e.charge_count?.attributes?.slot_enable_mask;
-    const dischargeMask=e.discharge_count?.attributes?.slot_enable_mask;
-    const canReturn=mode===1 && roles.every(r=>isValid(e[r])) &&
-      Number.isFinite(age) && age>=0 && age<=180 &&
-      [0,1].includes(e.outside_schedule?.attributes?.raw_fallback_code) &&
-      Number.isInteger(chargeMask)&&chargeMask>=0&&chargeMask<=127 &&
-      Number.isInteger(dischargeMask)&&dischargeMask>=0&&dischargeMask<=127 &&
-      !draft?.changed && !this._modeBusy && !this._fallbackBusy &&
-      !this._scheduleWriteBusy && !this._vppPreviewBusy &&
-      !this._refreshBusy;
-    const self=el("button","vppReturnButton","Return to Self-consumption");
-    self.type="button";
-    self.disabled=mode===0 || !canReturn;
-    self.title=mode===0?"Already in Self-consumption":
-      "Verified existing mode-change path; confirmation required";
-    self.addEventListener("click",()=>
-      this._requestMode(group,0,"supervised_self_consumption_pilot"));
-    picker.append(self);
-    section.append(picker);
-    add(section,el("p","muted vppWarning",
-      "Timed Charge / Discharge buttons are read-only previews, NOT live commands. "+
-      "SAJ TOU slots recur weekly; safe cancellation after HA restarts and "+
-      "verified 100% charge limits are required before live activation. "+
-      "Return to Self-consumption uses the existing confirmed mode switch."));
-    if(this._vppPreviewBusy)
-      add(section,el("p","muted","Checking current inverter schedules…"));
-    if(this._vppPreviewText)
-      add(section,el("p","vppResult "+(this._vppPreviewError?"bad":"okay"),
-        this._vppPreviewText));
-    if(this._vppPreviewReport){
-      const report=this._vppPreviewReport;
-      const details=el("details","vppChecks");
-      add(details,el("summary",null,"Read-only VPP preflight details"));
-      add(details,el("p","muted",
-        "Proposed "+report.direction+" at raw "+report.requested_power_percent_raw+
-        "% · "+report.planned_start_local+" to "+report.planned_end_local+
-        " · spare slot "+(report.proposed_slot??"none")+
-        " · inverter mode "+report.existing_mode));
-      if(Number.isFinite(report.battery_soc_percent)){
-        add(details,el("p","muted",
-          "Battery SOC: "+report.battery_soc_percent.toFixed(2)+
-          "% · fresh double-read from inverter"));
-      }else if(report.battery_soc_verification_note){
-        add(details,el("p","bad",
-          "Battery SOC could not be verified: "+
-          report.battery_soc_verification_note));
+    const timing=(title,key)=>{
+      const saved=key==="delay"?state?.delay_minutes:state?.duration_minutes;
+      const display=active&&Number.isInteger(saved)?
+        {value:saved>=60&&saved%60===0?saved/60:saved,unit:key==="delay"&&saved===0?"now":saved>=60&&saved%60===0?"hours":"minutes"}:this._vppTiming[key];
+      const label=el("label","vppTiming",title),row=el("span","vppTimingInputs");
+      const number=el("input","vppNumber");number.type="number";number.step="1";
+      number.min=key==="delay"?"0":"1";number.required=true;
+      number.value=String(display.value??"");
+      number.setAttribute("aria-label",title+" number");
+      const units=el("select");units.setAttribute("aria-label",title+" unit");
+      for(const unit of key==="delay"?["now","minutes","hours"]:["minutes","hours"]){
+        const option=el("option",null,unit==="now"?"Now":unit);option.value=unit;option.selected=display.unit===unit;units.append(option);
       }
-      for(const blocker of report.blockers||[])
-        add(details,el("p","muted","Blocked: "+blocker));
-      for(const warning of report.warnings||[])
-        add(details,el("p","muted",warning));
-      section.append(details);
+      units.value=display.unit;
+      number.max=String(Math.floor(1440/({minutes:1,hours:60}[units.value]||1)));
+      const update=()=>{
+        this._vppTiming[key]={value:number.value===""?null:Number(number.value),unit:units.value};
+        const value=this._vppTimingMinutes(key);
+        if(key==="delay")this._vppStartDelay=value;else this._vppDuration=value;
+        this._vppActionMessage="";this.render();
+      };
+      units.disabled=busy||active;
+      number.disabled=busy||active||units.value==="now";
+      if(units.value==="now")number.title="Ignored when Now is selected";
+      number.addEventListener("change",update);units.addEventListener("change",update);
+      add(row,number,units);add(label,row);
+      return label;
+    };
+    add(picker,timing("Start in","delay"),timing("Run for","duration"));
+    const timingValid=Number.isInteger(this._vppStartDelay)&&this._vppStartDelay>=0&&this._vppStartDelay<=1440&&
+      Number.isInteger(this._vppDuration)&&this._vppDuration>=1&&this._vppDuration<=1440;
+    if(!timingValid)add(section,el("p","bad","Use whole numbers up to 24 hours. Run for at least 1 minute."));
+    section.append(picker);
+    const choices=el("div","vppChoices");
+    for(const [direction,title] of [["charge","Max charge"],["discharge","Max discharge"]]){
+      const button=el("button","vppActionButton",title);button.type="button";
+      button.disabled=busy||active||!!draft||!timingValid||!state||state.status==="unavailable";
+      button.addEventListener("click",()=>this._runVppAction(group,direction));choices.append(button);
     }
-    section.append(this._vppSupervisorPanel(group));
-    if(this._modeFeedback)
-      add(section,el("p",this._modeFeedbackError?"bad":"muted",
-        this._modeFeedback));
+    const stop=el("button","vppStopButton","Stop & restore");stop.type="button";
+    stop.disabled=busy||!active;
+    stop.addEventListener("click",()=>this._runVppAction(group,"stop"));
+    section.append(choices,stop);
+    section.append(this._vppLivePower(group));
+    if(state?.start_local&&state?.end_local&&active){
+      const result=el("p","vppResult");
+      add(result,el("span",null,(state.direction==="charge"?"Charge":"Discharge")+" · "+this._actionWindow(state)+" · "),
+        el("strong","vppCountdown",this._countdownText(state)));
+      section.append(result);
+    }
+    if(this._vppActionBusy)add(section,el("p","muted","Checking the inverter and saving your settings…"));
+    const lastEvent=state?.audit?.[state.audit.length-1]?.time;
+    const terminalAge=lastEvent?(Date.now()-new Date(lastEvent).getTime())/1000:Infinity;
+    const showMessage=active||this._vppActionMessage||state?.status==="stopped_with_changes"||
+      (Number.isFinite(terminalAge)&&terminalAge>=-5&&terminalAge<=300);
+    if(state?.message&&showMessage)add(section,el("p",state.status==="review"?"bad":state.status==="stopped_with_changes"?"warn":"muted",state.message));
+    if(state?.error)add(section,el("p","bad",state.error));
+    if(this._vppActionMessage&&(!state?.message||this._vppActionError))
+      add(section,el("p",this._vppActionError?"bad":"okay",this._vppActionMessage));
+    if(draft)add(section,el("p","warn","Save or discard your schedule edits first."));
+    const lastAction=this._lastAction(state);
+    if(lastAction)section.append(lastAction);
     return section;
+  }
+  async _runVppAction(group,direction){
+    if(this._vppActionBusy||this._modeBusy||this._fallbackBusy||this._touExportBusy||this._scheduleWriteBusy)return;
+    const stopping=direction==="stop";
+    if(!stopping&&(!Number.isInteger(this._vppDuration)||this._vppDuration<1||this._vppDuration>1440||
+        !Number.isInteger(this._vppStartDelay)||this._vppStartDelay<0||this._vppStartDelay>1440)){
+      this._vppActionError=true;this._vppActionMessage="Use whole numbers up to 24 hours. Run for at least 1 minute.";this.render();return;
+    }
+    const describe=minutes=>{
+      const hours=minutes>=60&&minutes%60===0,n=hours?minutes/60:minutes;
+      return n+" "+(hours?"hour":"minute")+(n===1?"":"s");
+    };
+    if(!stopping&&(this._drafts.get(group.id)?.changed||this._vppIsActive(group)))return;
+    if(!stopping&&!window.confirm((direction==="charge"?"Charge":"Discharge")+
+      " at maximum for "+describe(this._vppDuration)+", "+(this._vppStartDelay===0?"starting shortly":"starting in about "+describe(this._vppStartDelay))+
+      "?\n\nYour usual schedules will be paused during the action and restored afterwards. Overnight runs pause for one minute at midnight. Keep Home Assistant online; if it is offline, the temporary schedule may repeat next week. Existing battery and inverter limits still apply."))return;
+    const data={};
+    if(group.id&&!group.id.startsWith("sensor."))data.entry_id=group.id;
+    if(!stopping)Object.assign(data,{direction,duration_minutes:this._vppDuration,delay_minutes:this._vppStartDelay,
+      confirmation:"START TEMPORARY BATTERY ACTION AND RESTORE MY SETTINGS"});
+    this._vppActionBusy=true;this._vppActionError=false;this._vppActionMessage="";this.render();
+    try{
+      const answer=await this._hass.callWS({type:"call_service",domain:"saj_h2_control_enhanced",
+        service:stopping?"stop_vpp_action":"start_vpp_action",service_data:data,return_response:true});
+      const report=answer?.response||answer;
+      if(!report||!(stopping?["stopped","completed","idle","stopped_with_changes"]:["waiting","scheduled"]).includes(report.status))
+        throw Error("The inverter has not confirmed the action. Check the status above before trying again.");
+      this._vppActionMessage=report.message||(stopping?"Stopped. Your settings are restored.":"Scheduled. The inverter schedule below updates automatically.");
+    }catch(error){
+      this._vppActionError=true;this._vppActionMessage=error?.message||String(error);
+    }finally{this._vppActionBusy=false;this.render();}
   }
 
   _vppSupervisorPanel(group){
@@ -3446,6 +3785,12 @@ class SajTOUDynamicCard extends HTMLElement {
       actions.append(action("Verify saved schedules","verify_vpp_safety_baseline",{}));
     if(needsReview && state?.baseline_check==="unchanged")
       actions.append(action("Acknowledge review","acknowledge_vpp_safety_warning",{}));
+    if(state?.can_adopt_baseline)
+      actions.append(action("Keep current schedules","adopt_vpp_safety_baseline",{
+        confirmation:"KEEP CURRENT SCHEDULES - NO INVERTER WRITES",
+        expected_baseline_hash:state.baseline_hash,
+        expected_current_hash:state.last_readback_hash,
+      }));
     body.append(actions);
     if(state){
       add(body,el("p","muted",
@@ -3470,13 +3815,19 @@ class SajTOUDynamicCard extends HTMLElement {
   }
 
   async _callVppSupervisor(group,service,data){
-    if(this._vppSupervisorBusy||this._modeBusy||this._scheduleWriteBusy)return;
+    if(this._vppSupervisorBusy||this._vppPreviewBusy||this._modeBusy||this._fallbackBusy||
+       this._scheduleWriteBusy||this._refreshBusy||this._drafts.get(group.id)?.changed)return;
+    if(service==="adopt_vpp_safety_baseline"&&!window.confirm(
+      "Keep the current verified mode and schedules?\n\n"+
+      "This clears only the old read-only rehearsal checkpoint. Previous baseline evidence is retained. "+
+      "No inverter command or schedule restoration will be sent."))return;
     if(service==="start_vpp_safety_rehearsal"&&!window.confirm(
       "Start a READ-ONLY VPP safety rehearsal?\n\n"+
       "No battery commands, operating-mode changes or TOU writes will "+
       "be sent. Only a simulated countdown and permanent safety journal "+
       "will be created."))return;
     this._vppSupervisorBusy=true;
+    const request=++this._vppSupervisorToken;
     this._vppSupervisorMessage="";
     this._vppSupervisorError=false;
     this.render();
@@ -3488,6 +3839,7 @@ class SajTOUDynamicCard extends HTMLElement {
         service,service_data:payload,return_response:true
       });
       const report=response?.response||response;
+      if(request!==this._vppSupervisorToken)return;
       if(!report||report.write_sent!==false||
          report.live_activation_supported!==false||
          report.can_dispatch!==false||!report.status){
@@ -3498,85 +3850,109 @@ class SajTOUDynamicCard extends HTMLElement {
         report.status.replaceAll("_"," ")+". No inverter writes sent.";
       this._vppSupervisorOpen=true;
     }catch(error){
+      if(request!==this._vppSupervisorToken)return;
       this._vppSupervisorError=true;
       this._vppSupervisorMessage="Supervisor unavailable: "+
         (error?.message||String(error))+". No VPP dispatch was authorized.";
       this._vppSupervisorOpen=true;
     }finally{
-      this._vppSupervisorBusy=false;
-      this.render();
+      if(request===this._vppSupervisorToken){this._vppSupervisorBusy=false;this.render();}
     }
   }
 
   async _previewVpp(group,direction){
-    if(this._vppPreviewBusy||this._modeBusy||this._scheduleWriteBusy)return;
+    if(this._vppPreviewBusy||this._vppSupervisorBusy||this._modeBusy||this._fallbackBusy||
+       this._scheduleWriteBusy||this._refreshBusy||this._drafts.get(group.id)?.changed)return;
+    const request=++this._vppRequestToken;
+    const duration=this._vppDuration;
     this._vppPreviewBusy=true;
     this._vppPreviewError=false;
     this._vppPreviewText="";
     this._vppPreviewReport=null;
     this.render();
     try{
-      const data={direction,duration_minutes:this._vppDuration};
+      const data={direction,duration_minutes:duration};
       if(group.id&&!group.id.startsWith("sensor."))data.entry_id=group.id;
       const response=await this._hass.callWS({
         type:"call_service",domain:"saj_h2_control_enhanced",
         service:"preview_vpp_dispatch",service_data:data,return_response:true
       });
       const report=response?.response||response;
+      if(request!==this._vppRequestToken)return;
       if(report?.status!=="VPP_PREFLIGHT_ONLY" ||
-         report?.write_sent!==false || report?.live_activation_supported!==false){
+         report?.write_sent!==false || report?.live_activation_supported!==false ||
+         report?.can_start!==false || report.direction!==direction || report.duration_minutes!==duration){
         throw new Error("Unexpected preview response; no inverter command was authorized");
       }
       this._vppPreviewReport=report;
       this._vppPreviewText=report.preflight_passed?
-        "Preflight checks passed for the proposed window; live timed control remains LOCKED until safe restoration is field-tested.":
-        "Not safe to start: "+(report.blockers||[]).join("; ")+
+        "Preview ready. No inverter writes sent. Live timed dispatch is not commissioned.":
+        "Check blocked: "+(report.blockers||[]).join("; ")+
         ". No inverter writes sent.";
       this._vppPreviewError=!report.preflight_passed;
     }catch(error){
+      if(request!==this._vppRequestToken)return;
       this._vppPreviewError=true;
       this._vppPreviewText="Preflight unavailable: "+(error?.message||String(error))+
         ". No timed dispatch command was sent.";
     }finally{
-      this._vppPreviewBusy=false;
-      this.render();
+      if(request===this._vppRequestToken){this._vppPreviewBusy=false;this.render();}
     }
   }
 
   async _requestMode(group,target,service) {
-    if (this._modeBusy||this._fallbackBusy) return;
-    const current=group.entities.operating_mode?.attributes.raw_mode_code;
-    const fallback=group.entities.outside_schedule?.attributes.raw_fallback_code;
-    const charge=group.entities.charge_count?.attributes.slot_enable_mask;
-    const discharge=group.entities.discharge_count?.attributes.slot_enable_mask;
-    const source=group.entities.operating_mode?.attributes.last_verified_read;
-    const age=source ? (Date.now()-new Date(source).getTime())/1000 : Infinity;
+    if (this._vppOwnsSettings(group)||this._vppActionBusy||this._modeBusy||this._fallbackBusy||this._touExportBusy||
+        this._scheduleWriteBusy||this._previewBusy||this._vppPreviewBusy||
+        this._vppSupervisorBusy) return;
     const draft=this._drafts.get(group.id);
-    if (!Number.isInteger(current) || current!==1-target || ![0,1].includes(fallback) ||
-        !Number.isInteger(charge) || charge<0 || charge>127 ||
-        !Number.isInteger(discharge) || discharge<0 || discharge>127 ||
-        !Number.isFinite(age) || age<0 ||
-        age>180 || (draft&&draft.changed)) {
-      this._modeFeedback="Blocked: device state changed or became stale. Reload and verify.";
+    if ((draft&&draft.changed)||![0,1].includes(target)||
+        service!==(target===1?"supervised_tou_pilot":"supervised_self_consumption_pilot")) {
+      this._modeFeedback="Save or discard schedule edits before changing mode.";
       this._modeFeedbackError=true;
       this.render();return;
     }
     const label=target===1?"Time-of-Use":"Self-consumption";
     const phrase=target===1?"I AUTHORIZE ONE TOU MODE WRITE":
       "I AUTHORIZE ONE SELF CONSUMPTION MODE WRITE";
-    if (!window.confirm("LIVE INVERTER CONTROL: switch from "+
-      (current===0?"Self-consumption":"Time-of-Use")+" to "+label+
-      "?\n\nThis may change battery charging/discharging and grid exports."+
-      (target===1 && fallback===0 ?
-        "\nWARNING: Outside TOU windows is set to Standby. "+
-        "The battery may enter Standby outside your scheduled periods." : "")+
-      "\nSaved schedules will not be edited. Have elekeeper available.")) return;
     this._modeBusy=true;
     this._modeBusyEntry=group.id;
-    this._modeFeedback="Sending one confirmed command and checking inverter readback…";
+    this._modeFeedback="Checking the inverter automatically…";
     this._modeFeedbackError=false;
     this.render();
+    let writeAttempted=false;
     try {
+      const entry={};
+      if(group.id&&!group.id.startsWith("sensor."))entry.entry_id=group.id;
+      const checked=await this._hass.callWS({
+        type:"call_service",domain:"saj_h2_control_enhanced",
+        service:"preview_mode_change",return_response:true,
+        service_data:{...entry,target_mode:target===1?"time_of_use":"self_consumption"}
+      });
+      const fresh=checked?.response||checked;
+      if(fresh?.status!=="DRY_RUN_ONLY"||fresh.write_sent!==false||
+          fresh.requested_mode_raw!==target||![0,1].includes(fresh.inverter_mode_raw)||
+          ![0,1].includes(fresh.fallback_raw)||
+          ![fresh.charge_enable_mask,fresh.discharge_enable_mask].every(
+            mask=>Number.isInteger(mask)&&mask>=0&&mask<=127)||
+          fresh.change_needed!==(fresh.inverter_mode_raw!==target))
+        throw new Error("Fresh inverter check did not return valid mode and schedule settings");
+      if(!fresh.change_needed){
+        this._modeFeedback="Already in "+label+" — verified live. No command sent.";
+        return;
+      }
+      if(!window.confirm("LIVE INVERTER CONTROL: switch from "+
+          (fresh.inverter_mode_raw===0?"Self-consumption":"Time-of-Use")+" to "+label+
+          "?\n\nThis may change battery charging/discharging and grid exports."+
+          (target===1&&fresh.fallback_raw===0?
+            "\nWARNING: Outside TOU windows is set to Standby. The battery may enter Standby outside scheduled periods.":"")+
+          (target===1&&fresh.tou_export_permission_raw===0?
+            "\nBattery export during TOU is blocked. Switching mode alone will not enable battery exports.":"")+
+          "\nSaved schedules will not be edited. Have elekeeper available.")){
+        this._modeFeedback="Cancelled. No mode command sent.";
+        return;
+      }
+      this._modeFeedback="Sending one confirmed command and checking inverter readback…";
+      this.render();
       // HA WebSocket call_service supports return_response for services with
       // SupportsResponse.ONLY. No direct Modbus access from the card.
       const data={
@@ -3588,6 +3964,7 @@ class SajTOUDynamicCard extends HTMLElement {
         type:"call_service",domain:"saj_h2_control_enhanced",
         service,service_data:data,return_response:true
       };
+      writeAttempted=true;
       const answer=await this._hass.callWS(payload);
       const report=answer?.response||answer;
       if (report?.status!=="VERIFIED_BY_MODBUS" ||
@@ -3595,13 +3972,17 @@ class SajTOUDynamicCard extends HTMLElement {
         throw new Error("No verified device response. Do NOT retry automatically. Check elekeeper and Modbus.");
       }
       this._modeFeedback="Verified by Modbus: inverter now reports "+label+
-        ". Schedules and fallback unchanged. elekeeper display may lag.";
+        ". Schedules and fallback unchanged. "+
+        (Number.isFinite(report.settings_verified_seconds)
+          ? "Settings verified in "+report.settings_verified_seconds.toFixed(1)+" s. " : "")+
+        "Actual battery power depends on the inverter and BMS. elekeeper display may lag.";
       this._modeFeedbackError=false;
     } catch(error) {
       this._modeFeedbackError=true;
-      this._modeFeedback="Unable to confirm mode change: "+
-        (error?.message||String(error))+
-        ". A write may already have been sent. Do NOT repeat the action. Check elekeeper.";
+      this._modeFeedback=(writeAttempted?"Unable to confirm mode change: ":"Inverter check failed: ")+
+        (error?.message||String(error))+(writeAttempted?
+          ". A write may already have been sent. Do NOT repeat the action. Check elekeeper.":
+          ". No mode command sent. Check the inverter connection.");
     } finally {
       this._modeBusy=false;this._modeBusyEntry="";
       this.render();
@@ -3665,9 +4046,13 @@ class SajTOUDynamicCard extends HTMLElement {
   async _saveSchedules(group) {
     // Single user-facing Save action: dry-run against live inverter FIRST,
     // then a single explicit confirmation before all verified writes.
-    if(this._previewBusy||this._scheduleWriteBusy||this._modeBusy||this._fallbackBusy)return;
+    if(this._vppOwnsSettings(group)||this._vppActionBusy||this._previewBusy||this._scheduleWriteBusy||this._modeBusy||this._fallbackBusy)return;
     const current=this._hass?findDevices(this._hass).find(g=>g.id===group.id):null;
     const draft=this._drafts.get(group.id);
+    if(draft&&(scheduleIssues(draft).size||current&&this._draftConflicts(current,draft))){
+      this._scheduleWriteFeedback="Fix the schedule warnings before saving. No settings changed.";
+      this._scheduleWriteError=true;this.render();return;
+    }
     if(!current || !draft?.changed ||
        ![0,1].includes(current.entities.operating_mode?.attributes.raw_mode_code)) {
       this._scheduleWriteFeedback=
@@ -3726,7 +4111,7 @@ class SajTOUDynamicCard extends HTMLElement {
     }
   }
   async _applySchedules(group) {
-    if(this._scheduleWriteBusy||this._modeBusy||this._previewBusy||this._fallbackBusy)return;
+    if(this._vppOwnsSettings(group)||this._vppActionBusy||this._scheduleWriteBusy||this._modeBusy||this._previewBusy||this._fallbackBusy)return;
     const data=this._fullDraftPayload(group);
     const key=JSON.stringify(data);
     if(!data||key!==this._schedulePlanKey||
@@ -3764,6 +4149,7 @@ class SajTOUDynamicCard extends HTMLElement {
         "blocks matched direct Modbus readback. Reopen elekeeper to confirm.";
       this._scheduleWriteError=false;
       this._schedulePlan=null;this._schedulePlanKey="";
+      this._clearStoredDraft(group.id);
       this._drafts.delete(group.id);
       this._schedulePreview.clear();
     } catch(err) {
@@ -3785,8 +4171,11 @@ class SajTOUDynamicCard extends HTMLElement {
   scheduleSection(group,direction,draft) {
     const title=direction==="charge"?"Charging":"Discharging";
     const rows=draft[direction];
+    const issues=scheduleIssues(draft);
     const state=group.entities[direction+"_schedules"];
-    const pane=el("section","pane");
+    const pane=el("fieldset","pane");
+    pane.style.minInlineSize="0";pane.style.margin="0";
+    pane.disabled=this._vppOwnsSettings(group)||this._vppActionBusy;
     const header=el("div","top");
     add(header,el("h3",null,title+" · "+rows.length+"/7"));
     const addButton=el("button","addSchedule","+ Add "+direction);
@@ -3802,6 +4191,7 @@ class SajTOUDynamicCard extends HTMLElement {
       rows.push({slotNumber,start:"08:00",end:"08:30",
         percent:50,dayMask:1,days:["Mon"],original:false});
       rows.sort((a,b)=>a.slotNumber-b.slotNumber);
+      this._slotOpen.set(group.id+":"+direction+":"+slotNumber,true);
       draft.changed=true;this.render();
     });
     add(header,addButton);add(pane,header);
@@ -3809,17 +4199,33 @@ class SajTOUDynamicCard extends HTMLElement {
     if (!rows.length) add(pane,el("p","muted emptySchedule",
       "No "+direction+" periods set"));
     rows.forEach((row,index)=>{
-      const container=el("div","slot");
-      const bar=el("header");
-      const remove=el("button",null,"Remove schedule");
-      remove.addEventListener("click",()=>{rows.splice(index,1);draft.changed=true;this.render()});
-      add(bar,el("strong",null,title+" "+(index+1)),remove);
-      add(container,bar);
-      if (row.days.includes("Sat")||row.days.includes("Sun"))
-        add(container,el("div","muted","Weekend day-bit mapping is inferred from confirmed Sat+Sun readback."));
+      const container=el("details","slot scheduleSlot");
+      const openKey=group.id+":"+direction+":"+row.slotNumber;
+      container.open=this._slotOpen.has(openKey)?this._slotOpen.get(openKey):rows.length===1;
+      container.addEventListener("toggle",()=>this._slotOpen.set(openKey,container.open));
+      const summary=el("summary","slotSummary");
+      const summaryText=el("div","slotSummaryText");
+      add(summaryText,el("strong",null,title+" "+row.slotNumber+" · "+(this._vppIsActive(group)&&
+        group.entities.sync_status?.attributes?.vpp_action?.direction===direction&&
+        (group.entities.sync_status?.attributes?.vpp_action?.slots||[group.entities.sync_status?.attributes?.vpp_action?.slot]).includes(row.slotNumber)?"Quick action · ":"")+row.start+"–"+row.end),
+        el("small",null,(row.days.length===7?"Every day":row.days.join(" · "))+
+          " · "+(row.percent*.099).toFixed(2)+" kW grid target"));
+      add(summary,summaryText,el("span","slotChevron","⌄"));container.append(summary);
+      const body=el("div","slotBody");
+      const rowIssues=issues.get(direction+":"+row.slotNumber)||[];
+      if(rowIssues.length){
+        container.className+=" hasIssue";
+        const warning=el("div","slotWarnings");warning.setAttribute("role","status");
+        for(const message of rowIssues)add(warning,el("p",null,message));
+        body.append(warning);
+      }
+      const remove=el("button","removeSchedule","Remove schedule");
+      remove.type="button";
+      remove.setAttribute("aria-label","Remove "+direction+" schedule "+row.slotNumber);
+      remove.addEventListener("click",()=>{rows.splice(index,1);this._slotOpen.delete(openKey);draft.changed=true;this.render()});
       const times=el("div","inputs");
       for (const key of ["start","end"]) {
-        const wrapper=el("label","muted",key==="start"?"Start · 24h":"End · 24h");
+        const wrapper=el("label","muted",key==="start"?"Start":"End");
         const field=el("input","time24");
         // Native time input rejects free-form letters and special characters.
         // en-GB requests a 24-hour hour/minute display in supporting browsers.
@@ -3831,6 +4237,14 @@ class SajTOUDynamicCard extends HTMLElement {
         field.required=true;
         field.value=is24Hour(row[key])?row[key]:"00:00";
         field.setAttribute("aria-label",key+" (24-hour HH:MM)");
+        let timeEdited=false;
+        field.addEventListener("input",()=>{
+          if(field.validity.valid&&is24Hour(field.value)&&field.value!==row[key]){
+            row[key]=field.value;timeEdited=true;draft.changed=true;
+            this._schedulePreview.delete(group.id+":"+direction+":"+row.slotNumber);
+            this._storeDraft(group.id,draft);
+          }
+        });
         field.addEventListener("change",()=>{
           const next=field.value;
           if(!field.validity.valid || !is24Hour(next)){
@@ -3840,7 +4254,7 @@ class SajTOUDynamicCard extends HTMLElement {
             field.setCustomValidity("");
             return;
           }
-          if (next!==row[key]) {
+          if (next!==row[key]||timeEdited) {
             row[key]=next;
             draft.changed=true;
             this._schedulePreview.delete(group.id+":"+direction+":"+row.slotNumber);
@@ -3850,7 +4264,7 @@ class SajTOUDynamicCard extends HTMLElement {
         });
         add(wrapper,field);add(times,wrapper);
       }
-      add(container,times);
+      add(body,times);
       if (is24Hour(row.start) && is24Hour(row.end) && row.start>row.end) {
         const split=el("button",null,"Split overnight into two schedules");
         split.type="button";
@@ -3878,18 +4292,23 @@ class SajTOUDynamicCard extends HTMLElement {
           this._schedulePreview.clear();
           this.render();
         });
-        add(container,split,el("div","muted",
+        add(body,split,el("div","muted",
           "Overnight periods use two slots: today until 23:59, next day from 00:00."));
       }
       const actualSlots=(state?.attributes.schedules||[]);
       const saved=actualSlots.find(item => Number(item.slot) === row.slotNumber);
-      if (saved) add(container,el("div","saved","Saved on inverter: "+saved.start+"–"+saved.end+" · "+saved.power_percent_raw+"% · "+Number(saved.power_watts_saj_display).toLocaleString()+" W"+(saved.power_conversion_verified ? " (paired)" : " (estimated)")));
+      const rowChanged=saved&&(row.start!==saved.start||row.end!==saved.end||
+        row.percent!==Number(saved.power_percent_raw)||
+        DAYS.reduce((mask,day,i)=>mask|(row.days.includes(day)?1<<i:0),0)!==Number(saved.weekday_mask_raw));
+      if(rowChanged)add(body,el("div","saved","On inverter: "+saved.start+"–"+saved.end+
+        " · "+Number(saved.power_percent_raw)+"% · "+
+        DAYS.filter((_,i)=>Number(saved.weekday_mask_raw)&(1<<i)).join(" · ")));
       const power=el("div","powerControl");
-      const label=el("span","muted",direction==="charge"?"Charging power":"Discharging power");
+      const label=el("span","muted",direction==="charge"?"Grid import target (TOU)":"Grid export target (TOU)");
       const slider=el("input");
       slider.type="range";slider.min="1";slider.max="100";slider.step="1";
       slider.value=String(Math.max(1,row.percent));
-      slider.setAttribute("aria-label",(direction==="charge"?"Charging":"Discharging")+" schedule power percentage");
+      slider.setAttribute("aria-label",(direction==="charge"?"Grid import":"Grid export")+" target percentage (TOU)");
       const percentDisplay=el("strong",null,"");
       const wattDisplay=el("strong",null,"");
       const estimatedLabel=el("span","muted","");
@@ -3907,7 +4326,7 @@ class SajTOUDynamicCard extends HTMLElement {
             ? "elekeeper-paired" : "estimated wattage"
         );
         inputPercent.value=String(percent);
-        slider.setAttribute("aria-valuetext",percent+" percent, approximately "+watts+" watts");
+        slider.setAttribute("aria-valuetext",percent+" percent, approximately "+watts+" watts grid target, not fixed battery power");
       };
       const updatePercent=value=>{
         if(!Number.isInteger(value)||value<1||value>100)return false;
@@ -3915,6 +4334,7 @@ class SajTOUDynamicCard extends HTMLElement {
           row.percent=value;
           draft.changed=true;
           this._schedulePreview.delete(group.id+":"+direction+":"+row.slotNumber);
+          this._storeDraft(group.id,draft);
         }
         slider.value=String(value);
         updatePowerReadout();
@@ -3923,6 +4343,9 @@ class SajTOUDynamicCard extends HTMLElement {
       updatePowerReadout();
       slider.addEventListener("input",()=>updatePercent(Number(slider.value)));
       slider.addEventListener("change",()=>this.render());
+      inputPercent.addEventListener("input",()=>{
+        if(inputPercent.value!==""&&inputPercent.validity.valid)updatePercent(Number(inputPercent.value));
+      });
       inputPercent.addEventListener("change",()=>{
         if(!updatePercent(Number(inputPercent.value))){
           inputPercent.value=String(row.percent);
@@ -3933,13 +4356,16 @@ class SajTOUDynamicCard extends HTMLElement {
         }
         this.render();
       });
-      const values=el("div","powerValues");
-      add(values,label,percentDisplay,el("span","muted","·"),wattDisplay,estimatedLabel);
-      add(power,values,slider);
       const exact=el("label","powerExact");
       add(exact,el("span","muted","Set exact %"),inputPercent);
-      add(power,exact);
-      add(container,power);
+      const settings=el("div","powerSettings");
+      add(settings,label,exact);
+      const values=el("div","powerValues");
+      add(values,percentDisplay,el("span","muted","·"),wattDisplay,estimatedLabel);
+      const powerHead=el("div","powerHead");
+      add(powerHead,settings,values);
+      add(power,powerHead,slider);
+      add(body,power);
       const dayrow=el("div","days");
       DAYS.forEach(day=>{
         const label=el("label","day");
@@ -3952,7 +4378,11 @@ class SajTOUDynamicCard extends HTMLElement {
         });
         add(label,cb,el("span",null,day));dayrow.append(label);
       });
-      add(container,dayrow);
+      add(body,dayrow);
+      if(row.days.includes("Sun"))add(body,el("p","muted slotNote",
+        "Sunday selection saves correctly; operation on Sunday is still awaiting a live test."));
+      const actions=el("div","slotActions");
+      add(actions,remove);add(body,actions);add(container,body);
       add(pane,container);
     });
     return pane;
@@ -3964,6 +4394,46 @@ if(!customElements.get(LEGACY_TAG)){
 }else{
   console.warn("SAJ H2 "+CARD_VERSION+" registered as "+TAG+
     ". A previous script already registered "+LEGACY_TAG+". Check dashboard resources for old copies.");
+}
+// Compatibility registration: the standalone flow asset is loaded separately,
+// but an older cached dashboard resource may still be the only SAJ script that
+// Home Assistant executes. Reuse the proven read-only flow renderer so the
+// picker card never becomes an unresolved custom element in that situation.
+const FLOW_CARD_TYPE="saj-live-power-flow-card";
+if(!customElements.get(FLOW_CARD_TYPE)){
+  class SajLivePowerFlowCompatibilityCard extends SajTOUDynamicCard{
+    setConfig(config){this._cfg=config||{};this._renderStandaloneFlow();}
+    set hass(hass){
+      this._hass=hass;
+      const signature=Object.values(SAFE_ENERGY_IDS).map(id=>
+        hass.states?.[id]?.state??"—").join("|");
+      if(signature!==this._flowSignature){
+        this._flowSignature=signature;this._renderStandaloneFlow();
+      }
+    }
+    getCardSize(){return 9;}
+    getStubConfig(){return {title:"Live Power Flow"};}
+    _renderStandaloneFlow(){
+      if(!this._hass?.states||!this.shadowRoot)return;
+      const values=Object.fromEntries(["solar","home","battery","soc","stored",
+        "gridImport","gridExport"].map(key=>[key,safeMetric(this._hass,key)]));
+      const today={
+        solar:nativeTodayEnergy(this._hass,"solar"),
+        home:nativeTodayEnergy(this._hass,"home"),
+        charge:nativeTodayEnergy(this._hass,"battery_charge"),
+        discharge:nativeTodayEnergy(this._hass,"battery_discharge"),
+      };
+      const gridToday={
+        import:nativeTodayEnergy(this._hass,"grid_import"),
+        export:nativeTodayEnergy(this._hass,"grid_export"),
+      };
+      const card=el("ha-card");
+      const style=el("style",null,":host{display:block;color:var(--primary-text-color,#fff)}ha-card{padding:16px;background:var(--ha-card-background,var(--card-background-color,#1c1f23));border-radius:16px}.livePowerFlow{margin:0;text-align:center}.livePowerFlow svg{display:block;width:100%;max-width:900px;height:auto;margin:auto;overflow:visible}");
+      add(card,style,this._livePowerFlow(values,today,gridToday));
+      this.shadowRoot.replaceChildren(card);
+    }
+  }
+  customElements.define(FLOW_CARD_TYPE,SajLivePowerFlowCompatibilityCard);
 }
 window.customCards=window.customCards||[];
 if(!window.customCards.some(c=>c.type==="saj-tou-dynamic-card")) window.customCards.push({

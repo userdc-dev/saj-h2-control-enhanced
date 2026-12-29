@@ -70,13 +70,15 @@ class TitleMigrationTest(unittest.TestCase):
             self.assertIsNone(module.migrate_generated_dashboard(updated))
 
     def test_previous_versioned_default_migrates_without_customizations(self):
-        old = module.generated_dashboard()
-        old["views"][0]["cards"] = [{"type": "custom:saj-h2-control-v0530"}]
-        original = deepcopy(old)
-        self.assertEqual(module.migrate_generated_dashboard(old), module.generated_dashboard())
-        self.assertEqual(old, original)
-        old["views"][0]["cards"][0]["name"] = "Custom"
-        self.assertIsNone(module.migrate_generated_dashboard(old))
+        for version in ("0546", "0545", "0544", "0543", "0542", "0541", "0540", "0539", "0538", "0537", "0536", "0535", "0534", "0533", "0532", "0531", "0530", "0529", "0528"):
+            with self.subTest(version=version):
+                old = module.generated_dashboard()
+                old["views"][0]["cards"] = [{"type": "custom:saj-h2-control-v" + version}]
+                original = deepcopy(old)
+                self.assertEqual(module.migrate_generated_dashboard(old), module.generated_dashboard())
+                self.assertEqual(old, original)
+                old["views"][0]["cards"][0]["name"] = "Custom"
+                self.assertIsNone(module.migrate_generated_dashboard(old))
 
     def test_card_upgrade_skips_every_customization(self):
         for edit in (
