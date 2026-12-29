@@ -389,6 +389,8 @@ const CSS = [
   ".tariffWindowSummary{cursor:pointer;padding:9px 11px;font-size:11px;font-weight:650;color:var(--primary-text-color,#eee)}",
   ".tariffWindow[open]>.tariffWindowSummary{border-bottom:1px solid var(--divider-color,#3d4248);color:var(--control-accent,#5ed9d2)}",
   ".tariffWindow[open]>.tariffWindowTimes,.tariffWindow[open]>.tariffDays,.tariffWindow[open]>.tariffPresets{margin-left:9px;margin-right:9px}",
+  ".tariffDayControls{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:9px 9px 7px}",
+  ".tariffDayControls .tariffDays,.tariffDayControls .tariffPresets{display:contents}",
   ".tariffWindowTimes{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}",
   ".tariffWindowTimes .tariffField{min-width:130px;flex:1}",
   ".tariffWindowTimes input{min-height:36px}",
@@ -1254,7 +1256,6 @@ class SajTOUDynamicCard extends HTMLElement {
         });
         add(item,check,el("span",null,day));days.append(item);
       });
-      add(container,days);
       const quick=el("div","tariffPresets");
       for(const [title,selected] of [
         ["Every day",[0,1,2,3,4,5,6]],
@@ -1265,7 +1266,8 @@ class SajTOUDynamicCard extends HTMLElement {
           window.days=[...selected];this._refreshTariffEditor();
         }));
       }
-      add(container,quick);
+      const dayControls=el("div","tariffDayControls");
+      add(dayControls,days,quick);add(container,dayControls);
       return container;
     };
     const imports=el("section","tariffSubsection");
