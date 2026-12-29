@@ -376,9 +376,17 @@ const CSS = [
   ".costPage .costSettings h3{font-size:17px}",
   ".tariffSubsection{border:1px solid var(--divider-color,#424750);border-radius:12px;padding:13px;margin:12px 0;background:rgba(125,125,125,.025)}",
   ".tariffSubsection h3{margin-bottom:9px}.tariffSubsection .muted{line-height:1.6}",
-  ".tariffCategory{border:1px solid var(--divider-color,#444);border-radius:11px;padding:11px;margin:10px 0}",
-  ".tariffCategoryHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
-  ".tariffWindow{padding:9px;border:1px solid var(--divider-color,#41454b);border-radius:9px;margin:8px 0;background:rgba(110,110,110,.025)}",
+  ".tariffCategory{border:1px solid var(--divider-color,#444);border-radius:11px;margin:10px 0;overflow:hidden;background:rgba(110,110,110,.018)}",
+  ".tariffCategory>summary,.tariffWindow>summary{list-style:none}",
+  ".tariffCategory>summary::-webkit-details-marker,.tariffWindow>summary::-webkit-details-marker{display:none}",
+  ".tariffCategoryHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;cursor:pointer;padding:11px 12px}",
+  ".tariffCategoryHead:before{content:'＋';color:var(--control-accent,#16b9b1);font-size:14px;margin-right:2px}.tariffCategory[open]>.tariffCategoryHead:before{content:'−'}",
+  ".tariffCategory[open]>.tariffCategoryHead{border-bottom:1px solid var(--divider-color,#3d4248);background:rgba(255,255,255,.025)}",
+  ".tariffCategory> .costInputs,.tariffCategory> .tariffWindow,.tariffCategory> .tariffAdd{margin-left:11px;margin-right:11px}",
+  ".tariffWindow{padding:0;border:1px solid var(--divider-color,#41454b);border-radius:9px;margin-top:8px;background:rgba(110,110,110,.025);overflow:hidden}",
+  ".tariffWindowSummary{cursor:pointer;padding:9px 11px;font-size:11px;font-weight:650;color:var(--primary-text-color,#eee)}",
+  ".tariffWindow[open]>.tariffWindowSummary{border-bottom:1px solid var(--divider-color,#3d4248);color:var(--control-accent,#5ed9d2)}",
+  ".tariffWindow[open]>.tariffWindowTimes,.tariffWindow[open]>.tariffDays,.tariffWindow[open]>.tariffPresets{margin-left:9px;margin-right:9px}",
   ".tariffWindowTimes{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}",
   ".tariffWindowTimes .tariffField{min-width:130px;flex:1}",
   ".tariffWindowTimes input{min-height:36px}",
@@ -389,7 +397,7 @@ const CSS = [
   ".tariffDay input{margin:0;accent-color:var(--primary-color,#16b9b1)}",
   ".tariffPresets{display:flex;gap:6px;flex-wrap:wrap}",
   ".tariffPresets button{font-size:11px;padding:6px 9px}",
-  ".tariffAdd{font-size:12px;padding:9px 12px;font-weight:600}",
+  ".tariffAdd{font-size:12px;padding:9px 12px;font-weight:600;margin-top:8px;margin-bottom:10px}",
   ".tariffRemove{font-size:11px;padding:8px 10px;white-space:nowrap}",
   ".tariffTaxGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:15px;margin:14px 0}",
   ".tariffTaxGroup{display:flex;flex-direction:column;align-items:flex-start;gap:7px}",
@@ -1203,17 +1211,30 @@ class SajTOUDynamicCard extends HTMLElement {
     };
     const daysShort=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
     const windowView=(window,windows,index,label)=>{
-      const container=el("div","tariffWindow");
+      const container=el("details","tariffWindow");
+      container.open=index===0;
+      const summary=el("summary","tariffWindowSummary");
+      const summaryText=()=>{
+        const dayText=window.days?.length===7?"Every day":
+          window.days?.length===5&&window.days.every(day=>day<5)?"Weekdays":
+          window.days?.length===2&&window.days.includes(5)&&window.days.includes(6)?"Weekend":
+          (window.days||[]).map(day=>daysShort[day]).join(", ")||"No days";
+        summary.textContent=(window.start||"—")+"–"+(window.end||"—")+" · "+dayText;
+      };
+      summaryText();
       const times=el("div","tariffWindowTimes");
       add(times,
-        field("From",window.start,v=>window.start=v,{type:"time"}),
-        field("To",window.end,v=>window.end=v,{type:"time"}));
+        field("From",window.start,v=>{window.start=v;summaryText();},{type:"time"}),
+        field("To",window.end,v=>{window.end=v;summaryText();},{type:"time"}));
       const remove=control("Remove time",()=>{
         windows.splice(index,1);this._refreshTariffEditor();
       },"tariffRemove");
+      remove.addEventListener("click",event=>{
+        event.preventDefault();event.stopPropagation();
+      });
       remove.disabled=windows.length<=1 &&
         windows!==p.export_high_windows && windows!==p.export_standard_windows;
-      add(times,remove);add(container,times);
+      add(times,remove);add(container,summary,times);
       const days=el("div","tariffDays");
       days.setAttribute("aria-label",label+" weekdays");
       daysShort.forEach((day,d)=>{
@@ -1224,6 +1245,7 @@ class SajTOUDynamicCard extends HTMLElement {
           window.days=check.checked?
             [...new Set([...window.days,d])].sort((a,b)=>a-b):
             window.days.filter(v=>v!==d);
+          summaryText();
           this._costEditing=true;
         });
         add(item,check,el("span",null,day));days.append(item);
@@ -1252,12 +1274,16 @@ class SajTOUDynamicCard extends HTMLElement {
       p.default_import_rate,v=>p.default_import_rate=v));
     add(imports,fallback);
     p.import_bands.forEach((band,i)=>{
-      const category=el("div","tariffCategory");
-      const head=el("div","tariffCategoryHead");
+      const category=el("details","tariffCategory");
+      category.open=i===0;
+      const head=el("summary","tariffCategoryHead");
       add(head,el("strong",null,"Rate category "+(i+1)),
         control("Remove category",()=>{
           p.import_bands.splice(i,1);this._refreshTariffEditor();
         },"tariffRemove"));
+      head.lastChild.addEventListener("click",event=>{
+        event.preventDefault();event.stopPropagation();
+      });
       add(category,head);
       const fields=el("div","costInputs");
       add(fields,
