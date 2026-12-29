@@ -383,6 +383,8 @@ const CSS = [
   ".tariffCategoryHead:before{content:'＋';color:var(--control-accent,#16b9b1);font-size:14px;margin-right:2px}.tariffCategory[open]>.tariffCategoryHead:before{content:'−'}",
   ".tariffCategory[open]>.tariffCategoryHead{border-bottom:1px solid var(--divider-color,#3d4248);background:rgba(255,255,255,.025)}",
   ".tariffCategory> .costInputs,.tariffCategory> .tariffWindow,.tariffCategory> .tariffAdd{margin-left:11px;margin-right:11px}",
+  ".tariffCategoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;margin:10px 0}",
+  ".tariffCategoryGrid .tariffCategory{margin:0}",
   ".tariffWindow{padding:0;border:1px solid var(--divider-color,#41454b);border-radius:9px;margin-top:8px;background:rgba(110,110,110,.025);overflow:hidden}",
   ".tariffWindowSummary{cursor:pointer;padding:9px 11px;font-size:11px;font-weight:650;color:var(--primary-text-color,#eee)}",
   ".tariffWindow[open]>.tariffWindowSummary{border-bottom:1px solid var(--divider-color,#3d4248);color:var(--control-accent,#5ed9d2)}",
@@ -405,6 +407,7 @@ const CSS = [
   ".costBandLine{padding-left:9px;border-left:2px solid var(--primary-color,#16b9b1);font-variant-numeric:tabular-nums}",
   ".tariffActive{font-size:12px;font-weight:600;padding:11px 12px;border:1px solid var(--divider-color,#444);border-radius:10px;line-height:1.7;color:var(--primary-text-color,#fff);background:rgba(40,170,190,.045)}",
   "@media(max-width:760px){.costPage .costStatGrid,.costPage .costDetail,.costPage .costBreakdown .costStatGrid{grid-template-columns:1fr}.costPage .costDetail .pane p.costMetric{font-size:12px}.costPage .costDetail .pane p.costMetric strong{font-size:12px}}",
+  "@media(max-width:760px){.tariffCategoryGrid{grid-template-columns:1fr}}",
   "@media(max-width:650px){.tariffSubsection{padding:11px}.tariffCategory{padding:9px}.tariffWindow{padding:9px}.tariffDays{gap:5px}.tariffDay{padding:6px}}",
     ".forecastHistory{border:1px solid var(--divider-color,#555);padding:14px;border-radius:12px;margin-top:16px}",
   ".historyHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}",
@@ -1273,9 +1276,10 @@ class SajTOUDynamicCard extends HTMLElement {
     add(fallback,field("Other / fallback ("+currency+"/kWh)",
       p.default_import_rate,v=>p.default_import_rate=v));
     add(imports,fallback);
+    const categoryGrid=el("div","tariffCategoryGrid");
     p.import_bands.forEach((band,i)=>{
       const category=el("details","tariffCategory");
-      category.open=i===0;
+      category.open=true;
       const head=el("summary","tariffCategoryHead");
       add(head,el("strong",null,"Rate category "+(i+1)),
         control("Remove category",()=>{
@@ -1298,7 +1302,7 @@ class SajTOUDynamicCard extends HTMLElement {
         this._refreshTariffEditor();
       },"tariffAdd");
       addWindow.disabled=band.windows.length>=24;
-      add(category,addWindow);imports.append(category);
+      add(category,addWindow);categoryGrid.append(category);
     });
     const addCategory=control("+ Add import rate category",()=>{
       const existing=new Set(p.import_bands.map(b=>b.id));
@@ -1309,7 +1313,7 @@ class SajTOUDynamicCard extends HTMLElement {
       this._refreshTariffEditor();
     },"tariffAdd");
     addCategory.disabled=p.import_bands.length>=12;
-    add(imports,addCategory);
+    add(imports,categoryGrid,addCategory);
     add(editor,imports);
     const exports=el("section","tariffSubsection");
     add(exports,el("h3",null,"2. Grid exports & battery high FiT"),
