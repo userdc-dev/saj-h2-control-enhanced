@@ -40,6 +40,14 @@ const safeMetric=(hass,key)=>{
 const nativeTodayEnergy=(hass,key)=>{
   const direct=hass?.states?.["sensor.saj_h2_safe_monitor_"+key+"_today"];
   const values=Object.values(hass?.states||{});
+  const role={
+    solar:"solar_production_energy",
+    home:"home_consumption_energy",
+    battery_charge:"battery_charged_energy",
+    battery_discharge:"battery_discharged_energy",
+    grid_import:"grid_import_energy_estimate",
+    grid_export:"grid_export_energy_estimate"
+  }[key];
   const friendly={
     solar:"Solar today",
     home:"Home consumed today",
@@ -47,13 +55,18 @@ const nativeTodayEnergy=(hass,key)=>{
     battery_discharge:"Battery discharged today"
   }[key];
   const state=direct||values.find(st=>
+    (st.attributes?.saj_energy_role===role &&
+      Number.isFinite(Number(st.attributes?.today_kwh))) ||
     st.entity_id?.startsWith("sensor.") &&
     st.attributes?.unit_of_measurement==="kWh" &&
     typeof st.attributes?.friendly_name==="string" &&
     st.attributes.friendly_name.toLowerCase().includes(
       (friendly||"nonexistent marker").toLowerCase()) &&
     /saj|safe monitor/i.test(st.attributes.friendly_name));
-  if(!state || ["unknown","unavailable",""].includes(String(state.state)))
+  if(!state)return null;
+  const today=Number(state.attributes?.today_kwh);
+  if(Number.isFinite(today)&&today>=0)return today;
+  if(["unknown","unavailable",""].includes(String(state.state)))
     return null;
   const n=Number(state.state);
   return Number.isFinite(n)&&n>=0?n:null;
