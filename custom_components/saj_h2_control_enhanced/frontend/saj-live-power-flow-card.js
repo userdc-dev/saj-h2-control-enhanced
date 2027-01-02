@@ -34,7 +34,13 @@ const numberState = state => {
 };
 const todayValue = state => {
   const value = Number(state?.attributes?.today_kwh);
-  return Number.isFinite(value) && value >= 0 ? value : null;
+  if (Number.isFinite(value) && value >= 0) return value;
+  if (state?.entity_id?.startsWith("sensor.saj_h2_safe_monitor_") &&
+      state.entity_id.endsWith("_today")) {
+    const direct = Number(state.state);
+    return Number.isFinite(direct) && direct >= 0 ? direct : null;
+  }
+  return null;
 };
 const fmtPower = value => value === null ? "—" :
   Math.abs(value) >= 1000 ? (Math.abs(value) / 1000).toFixed(2) + " kW" :
@@ -55,6 +61,13 @@ h2{font-size:19px;margin:0}.muted{color:var(--secondary-text-color,#aaa);font-si
 function stateFor(hass, role, cfg) {
   const configured = cfg?.entities?.[role] || cfg?.[role];
   if (configured && hass.states?.[configured]) return hass.states[configured];
+  const directToday = {
+    solarToday: "sensor.saj_h2_safe_monitor_solar_today",
+    homeToday: "sensor.saj_h2_safe_monitor_home_today",
+    chargedToday: "sensor.saj_h2_safe_monitor_battery_charge_today",
+    dischargedToday: "sensor.saj_h2_safe_monitor_battery_discharge_today",
+  }[role];
+  if (directToday && hass.states?.[directToday]) return hass.states[directToday];
   const states = Object.values(hass.states || {});
   return states.find(state => state.attributes?.saj_energy_role === ROLES[role]) ||
     (role === "stored" ? states.find(state => OPTIONAL_FRIENDLY.test(
